@@ -550,6 +550,15 @@ la quittance sans signature faite le 21 novembre a dû être redemandée plusieu
 d'être retrouvée sur le Drive : ce qui a déjà été produit se cherche dans l'historique et sur
 le Drive avant d'être demandé ou refait.
 
+Cas mesuré le 30 novembre 2026 - dossier CHIKHAOUI c/ CNAV, le tableau des trois avis. Deux
+avis disaient que l'estimation du 12 décembre 2025 portait 114 trimestres. J'ai ouvert la lettre
+d'option et le relevé de carrière du même jour, trouvé 113 dans le relevé, et marqué les deux
+avis « faux ». L'évaluation du 12 décembre 2025 était sur le Drive sous le nom « ESTIMA~1.PDF » :
+« atteint avec 114 trimestres [...] de 940,28 € ». La recherche avait porté sur des titres
+parlant de CHIKHAOUI et de retraite ; ce fichier n'en avait aucun. Un autre outil a ensuite
+recopié mon 113 dans les conclusions. Avant d'écrire qu'un avis est faux, on cherche aussi les
+fichiers au nom illisible du même dossier et de la même date.
+
 ### Je ne suppose pas, je me contente des faits
 
 Posé le 24 novembre 2026, dans ces termes : « ne fais pas de suppositions lorsque
