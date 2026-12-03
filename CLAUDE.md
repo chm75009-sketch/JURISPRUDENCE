@@ -135,6 +135,15 @@ ou trois phrases a été enfreinte à presque chaque réponse, avec titres, list
 et tableaux non demandés, au point que l'utilisatrice a dû redemander les
 consignes qu'elle avait elle-même écrites.
 
+Cas mesuré le 3 décembre 2026 - dossier CISSÉ, l'assignation. Les 1 050 euros de
+frais de constat et d'expertise étaient demandés à Habitat Concept et à Abeille
+assureur de responsabilité, mais pas à Abeille assureur dommages-ouvrage, alors
+que la police (pièce 3, annexe, article 2.2) garantit les dommages immatériels du
+propriétaire. Aucune raison n'était écrite nulle part : c'était un oubli, et
+l'utilisatrice l'a trouvé seule. Quand une même demande vise plusieurs
+débiteurs, on vérifie poste par poste que chacun est demandé à chacun, et tout
+écart se justifie par écrit.
+
 ## L'application — l'architecture, et elle ne se discute pas
 
 ### Avant tout le reste : du concret, pas du bla-bla
