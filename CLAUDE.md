@@ -226,6 +226,21 @@ morts. Un écran se teste en partant de l'accueil et en touchant chaque bouton
 comme elle le fera ; après un remplacement de code, on vérifie que rien
 d'autre n'a disparu (comparer les écouteurs avant et après).
 
+### Une mise à jour ne se pousse pas sur des données vivantes sans penser au partage
+
+Cas mesuré le 4 décembre 2026 - le site de T.E.C. La mise à jour de sécurité
+(clé du dossier déplacée dans la séance, documents chiffrés au repos) a été
+mise en ligne vers 13 h, en pleine journée, pendant que des téléphones étaient
+ouverts. Elle a interrompu leur partage jusqu'au mot de passe suivant. Dans
+l'après-midi, l'état de plusieurs fiches de salariés remplies le matin
+(CLOUQUEUR, LANGLOIS et un troisième) avait disparu : très probablement une
+version ancienne de « flotte-conducteurs », renvoyée par un appareil décalé,
+a écrasé la bonne, le partage gardant la dernière version clé par clé. Les
+essais avaient porté sur le chiffrement, pas sur deux appareils décalés
+modifiant la même clé. Avant de pousser un changement qui touche au partage
+ou à la séance : essayer deux appareils dont l'un est en retard, et ne jamais
+laisser une donnée entière se faire remplacer par une version plus ancienne.
+
 ### Lisibilité, simplicité, présentation : la demande, pas mon idée
 
 Trois mots redemandés un nombre incalculable de fois : **lisibilité,
