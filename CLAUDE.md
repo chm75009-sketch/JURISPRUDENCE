@@ -241,6 +241,14 @@ modifiant la même clé. Avant de pousser un changement qui touche au partage
 ou à la séance : essayer deux appareils dont l'un est en retard, et ne jamais
 laisser une donnée entière se faire remplacer par une version plus ancienne.
 
+Même jour, le soir. La réparation a été annoncée comme devant rendre les
+réponses en relisant la fiche signée, sans avoir vérifié que cette fiche était
+sur les appareils de l'utilisatrice. Elle n'y était pas : seize fiches sont
+restées vides sur le PC et le téléphone, sous une note qui disait « rétablie
+d'après la fiche signée » alors qu'aucune fiche signée n'était là. On ne promet
+pas un rétablissement avant d'avoir vérifié que la source existe là où il doit
+se faire, et un écran n'affirme pas une source absente.
+
 ### Lisibilité, simplicité, présentation : la demande, pas mon idée
 
 Trois mots redemandés un nombre incalculable de fois : **lisibilité,
