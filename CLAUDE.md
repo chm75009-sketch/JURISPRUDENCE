@@ -254,9 +254,10 @@ Même soir, la fouille du PC (stockage d'Edge, envoyé sur le Drive dans
 3 décembre 13 h 08 au 4 décembre 12 h 21) ont perdu leurs réponses et tous
 leurs documents, sur tous les appareils ; celles déposées après 13 h 21 ont
 gardé les leurs et ont été relues. Le PC ne garde aucune trace des premières.
-Le partage des documents tenait une base illisible ou vide pour une base
-vidée, et retirait alors du serveur, pour tous, chaque document déjà partagé :
-corrigé le soir même. Avant de toucher au partage, essayer aussi une base des
+Cause non prouvée, mais seule trouvée dans le code : le partage des documents
+tenait une base illisible ou vide pour une base vidée, et retirait alors du
+serveur, pour tous, chaque document déjà partagé. Ce défaut est corrigé le soir
+même. Avant de toucher au partage, essayer aussi une base des
 documents qui ne s'ouvre pas, ou qui se rouvre vide.
 
 ### Lisibilité, simplicité, présentation : la demande, pas mon idée
