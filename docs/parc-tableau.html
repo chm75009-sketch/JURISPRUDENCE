@@ -218,6 +218,7 @@
     if (!window.confirm("Quitter la session ? Le code sera redemandé à la prochaine ouverture.")) return;
     try {
       sessionStorage.removeItem("seance-ouverte"); sessionStorage.removeItem("seance-role");
+      sessionStorage.removeItem("synchro-cle"); sessionStorage.removeItem("synchro-cle-parc");
       localStorage.removeItem("seance-role"); localStorage.removeItem("seance-battement");
     } catch (e) {}
     location.replace("entrer.html");

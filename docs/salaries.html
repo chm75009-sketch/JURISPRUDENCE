@@ -586,7 +586,7 @@
     });
     /* Sans partage (hors du site du client), il n'y a pas de lien à envoyer. */
     var partage = false;
-    try { partage = !!localStorage.getItem("synchro-cle"); } catch (e) {}
+    try { partage = !!sessionStorage.getItem("synchro-cle"); } catch (e) {}
     $("acc-env").hidden = !partage;
     Array.prototype.forEach.call(document.querySelectorAll("#e-choix details[data-acc]"), function (d) {
       var k = d.getAttribute("data-acc");

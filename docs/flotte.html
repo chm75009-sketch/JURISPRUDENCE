@@ -355,7 +355,7 @@
        voyage avec le parc : le chef de parc le reçoit à sa page suivante. */
     (function () {
       try {
-        if (!localStorage.getItem("synchro-cle")) return;
+        if (!sessionStorage.getItem("synchro-cle")) return;
         var l = document.getElementById("droit-parc"), c = document.getElementById("conducteurs-parc");
         l.hidden = false;
         c.checked = localStorage.getItem("parc-conducteurs-visibles") === "oui";
