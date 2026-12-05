@@ -265,9 +265,10 @@ Depuis le 5 décembre 2026, le serveur du site de T.E.C garde une copie de
 l'état commun avant chaque remplacement (une par jour, trente jours ; une par
 heure, deux jours) et met à la corbeille, trente jours, tout document retiré
 et toute fiche de salarié rangée (worker.js, « les sauvegardes et la
-corbeille »). Et une règle, demandée le même jour : aucune mise à jour du site
-de T.E.C en journée, seulement le soir, après un essai sur deux appareils dont
-l'un est en retard. Avant de toucher au partage, essayer aussi une base des
+corbeille »). La règle des mises à jour, telle que l'utilisatrice l'a fixée le
+5 décembre 2026 : une mise à jour du site de T.E.C part quand elle le décide, à
+toute heure, mais jamais sans l'essai complet sur deux appareils dont l'un est
+en retard (scratchpad repos-essai, essais-fiches.js). Avant de toucher au partage, essayer aussi une base des
 documents qui ne s'ouvre pas, ou qui se rouvre vide.
 
 ### Lisibilité, simplicité, présentation : la demande, pas mon idée
