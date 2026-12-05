@@ -257,7 +257,9 @@ gardé les leurs et ont été relues. Le PC ne garde aucune trace des premières
 Cause non prouvée, mais seule trouvée dans le code : le partage des documents
 tenait une base illisible ou vide pour une base vidée, et retirait alors du
 serveur, pour tous, chaque document déjà partagé. Ce défaut est corrigé le soir
-même. Avant de toucher au partage, essayer aussi une base des
+même. Le 5 décembre à 1 h 23, la fouille du serveur lancée depuis le PC de
+l'utilisatrice a compté 193 documents marqués retirés le 4 décembre, et aucun
+contenu restant : le retrait passe donc bien par le partage des documents. Avant de toucher au partage, essayer aussi une base des
 documents qui ne s'ouvre pas, ou qui se rouvre vide.
 
 ### Lisibilité, simplicité, présentation : la demande, pas mon idée
