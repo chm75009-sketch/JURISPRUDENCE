@@ -36,6 +36,7 @@
 <script src="flotte.js"></script>
 <script src="base-documents.js"></script>
 <script src="fiches-recues.js" defer></script>
+<script src="alerte-permis.js" defer></script>
 <script src="documents-transport.js"></script>
 <script src="conformite-transport.js"></script>
 <script src="echeances-salaries.js"></script>
@@ -249,6 +250,8 @@
       <div class="acc-corps">
         <input type="search" class="cherche" id="acc-cherche" placeholder="Chercher un nom de famille" aria-label="Chercher un salarié" autocomplete="off">
         <div id="acc-res"></div>
+        <!-- les fiches reçues pas encore rangées, avec les autres listes (6 décembre 2026) -->
+        <div id="fiches-a-ranger"></div>
         <div id="sal-corps"></div>
       </div>
     </details>
@@ -597,6 +600,7 @@
   function chercherAcc() {
     var q = cle($("acc-cherche").value);
     $("sal-corps").hidden = !!q;
+    if ($("fiches-a-ranger")) $("fiches-a-ranger").hidden = !!q;
     if (!q) { $("acc-res").innerHTML = ""; return; }
     var L = parNom(PERSONNES.concat(ANCIENS).filter(function (p) { return famille(p).indexOf(q) === 0; }));
     if (!L.length && q.length >= 3) L = proches(q, 6);
