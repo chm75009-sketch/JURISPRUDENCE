@@ -117,17 +117,21 @@
      6 décembre 2026 sur la page des salariés). On repère ce qui est au milieu
      de l'écran avant le changement, et on le remet au même endroit après.
      En haut de la page, on laisse faire : l'alerte doit se voir. */
+  function hauteur(e) {
+    if (!e) return 0;
+    var cs = window.getComputedStyle(e);
+    return e.getBoundingClientRect().height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+  }
   function sansSaut(faire) {
-    var y = window.scrollY || 0, ancre = null, haut = 0;
-    if (y > 0 && document.elementFromPoint) {
-      ancre = document.elementFromPoint(Math.round(window.innerWidth / 2), Math.round(window.innerHeight / 2));
-      if (ancre) haut = ancre.getBoundingClientRect().top;
-    }
+    var y = window.scrollY || 0, e0 = document.getElementById("alerte-permis");
+    var h0 = hauteur(e0);
     faire();
-    if (ancre && ancre.isConnected) {
-      var d = ancre.getBoundingClientRect().top - haut;
-      if (Math.abs(d) > 1) window.scrollBy(0, d);
-    }
+    if (y <= 0) return;
+    var e1 = document.getElementById("alerte-permis");
+    var h1 = hauteur(e1);
+    var haut = e1 ? e1.getBoundingClientRect().top : (e0 ? -1 : 0);
+    /* L'alerte est en haut de la page : si on lit plus bas, on garde sa place. */
+    if (h1 !== h0 && haut < window.innerHeight / 2) window.scrollBy(0, h1 - h0);
   }
 
   function rendre() { sansSaut(rendreIci); }

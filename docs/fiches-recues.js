@@ -450,16 +450,24 @@
      ligne touchée qui doit rester sous le doigt : on laisse faire. */
   var GESTE = 0;
   function sansSaut(faire) {
-    var y = window.scrollY || 0, ancre = null, haut = 0;
-    if (y > 0 && Date.now() - GESTE > 4000 && document.elementFromPoint) {
-      ancre = document.elementFromPoint(Math.round(window.innerWidth / 2), Math.round(window.innerHeight / 2));
-      if (ancre) haut = ancre.getBoundingClientRect().top;
-    }
+    /* Chaque cadre redessiné qui est tout entier au-dessus du milieu de
+       l'écran pousse ce qu'on lit de la différence de sa hauteur : la page
+       remonte d'autant. Un cadre où l'on lit ne bouge pas l'écran. */
+    var y = window.scrollY || 0, milieu = window.innerHeight / 2, avant = [];
+    var cadres = [hote].concat(hote2 ? Array.prototype.slice.call(hote2.querySelectorAll("[data-ranger]")) : []);
+    if (y > 0 && Date.now() - GESTE > 4000) cadres.forEach(function (c, i) {
+      if (!c) return;
+      var r = c.getBoundingClientRect();
+      if (r.bottom <= milieu) avant.push({ i: i, h: r.height, cle: c.getAttribute && c.getAttribute("data-ranger") });
+    });
     faire();
-    if (ancre && ancre.isConnected) {
-      var d = ancre.getBoundingClientRect().top - haut;
-      if (Math.abs(d) > 1) window.scrollBy(0, d);
-    }
+    if (!avant.length) return;
+    var d = 0;
+    avant.forEach(function (a) {
+      var c = a.cle ? hote2.querySelector('[data-ranger="' + a.cle + '"]') : hote;
+      if (c) d += c.getBoundingClientRect().height - a.h;
+    });
+    if (Math.abs(d) > 1) window.scrollBy(0, d);
   }
   function rendre() { sansSaut(rendreIci); }
   function rendreIci() {
