@@ -500,6 +500,15 @@
       '<p class="mention" id="vp-dit2" hidden></p>';
     return sous(cle, titre, L.length, corps);
   }
+  /* UNE FICHE RANGÉE PENDANT QUE LA PAGE EST OUVERTE (7 décembre 2026).
+     Un salarié inscrit à la main au registre voit sa fiche reçue rangée
+     d'elle-même à l'ouverture de cette page ; la liste, déjà dessinée, le
+     laissait dans « Fiches à ranger » et dans « Fiches pas remplies »
+     jusqu'à la page suivante. fiches-recues.js demande ce nouveau dessin. */
+  window.SalariesPage = { recharger: function () {
+    charger();
+    if (!$("e-choix").hidden) peindreChoix();
+  } };
   function peindreChoix() {
     var R = PERSONNES.filter(roulant), N = PERSONNES.filter(function (p) { return !roulant(p); });
     $("sal-titre").textContent = "Les salariés (" + PERSONNES.length + ")";
