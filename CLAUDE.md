@@ -827,6 +827,15 @@ en quelques minutes.
 poussé.** Tant que la synchronisation n'a pas été lancée et poussée, le client
 regarde l'ancienne version, et c'est la sienne qu'il regarde.
 
+**Chaque mise en ligne change le numéro de version.** Posé le 7 décembre 2026 :
+« chaque fois que tu changes, tu changes le numéro de la version. 13.46, 13.47,
+et tu me dis à chaque fois, même si c'est le même jour ». Le numéro et le jour
+précis sont dans `docs/version.js` (VERSION_APP, VERSION_DATE), `docs/sw.js`
+(CACHE) et `docs/manifest.json` (version), vérifiés par
+`epreuve/verifier-version.mjs`. Il s'affiche en bas de l'accueil : c'est là que
+l'utilisatrice vérifie qu'elle a la bonne version. Le numéro était resté à 13.45
+du 22 octobre au 7 décembre 2026, malgré des dizaines de mises en ligne.
+
 **Mettre en ligne fait partie du travail, et ne se demande pas.** Posé le
 2 novembre 2026 : « ne me demande pas à chaque fois pour mettre tout ça en
 ligne ». Quand une modification de l'application est faite, elle se déploie en
