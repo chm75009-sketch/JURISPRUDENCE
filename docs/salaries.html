@@ -760,6 +760,15 @@
     $("main").classList.toggle("large", !!p && !DETAIL);
     $("titre-page").textContent = p ? p.nom : (GROUPE === "roulant" ? "Personnel roulant" : (GROUPE === "non" ? "Personnel non roulant" : (GROUPE === "anciens" ? "Anciens salariés" : "Les salariés")));
     if (window.Flotte && window.Flotte.ficheSalarie) window.Flotte.ficheSalarie(null);
+    /* TOUT REPLIÉ À CHAQUE ARRIVÉE (7 décembre 2026) : « on déplie au fur et
+       à mesure de nos besoins et quand on quitte, on revient à la même page,
+       c'est-à-dire à page pliée, tous pliés ». Les listes ouvertes ne sont
+       plus gardées d'une visite à l'autre ; elles le restent tant qu'on est
+       sur la page. */
+    if (!p && !GROUPE) {
+      ACC = {}; garderVolets();
+      if (window.FichesRecues && window.FichesRecues.replier) window.FichesRecues.replier();
+    }
     if (DETAIL) peindreDetail(p);
     else if (p) peindreFiche(p); else if (GROUPE) peindreListe(); else peindreChoix();
     adresse();
