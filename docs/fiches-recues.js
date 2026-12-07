@@ -172,7 +172,7 @@
       /* LES FICHES PERDUES LE 4 DÉCEMBRE, À PART (7 décembre 2026) : une fiche
          rétablie après sa perte, et pas encore validée, n'est ni remplie ni à
          vérifier comme les autres ; elle est à faire remplir de nouveau. */
-      if (e === "orange" && f.recue && f.recue.reparee) e = "perdue";
+      if (e === "orange" && f.recue && f.recue.reparee && rienLu(f)) e = "perdue";
       if (attendus[p.sid]) e = "orange";
       p.etat = e; p.f = f; return p;
     });

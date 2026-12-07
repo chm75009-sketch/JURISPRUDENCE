@@ -459,6 +459,14 @@
     }
     return L;
   }
+  /* Une fiche rétablie dont aucune réponse n'a pu être relue sur la fiche
+     signée (même règle que fiches-recues.js). Celle dont les réponses ont
+     été relues n'est pas perdue : elle se vérifie comme les autres. */
+  function rienLu(f) {
+    var r = f.relue;
+    if (!r) return true;
+    return !!r.aRelire || !(Array.isArray(r.lus) && r.lus.length);
+  }
   function etatDe(p) {
     var f = ficheDe(p.id);
     if (!f.recue) return { k: "r" };
@@ -468,7 +476,7 @@
        remplir de nouveau. Dès que le salarié la renvoie, la nouvelle fiche
        remplace la marque de fiche rétablie, et il passe dans « à valider » ou
        « à compléter », comme les autres. */
-    if (f.recue.reparee) return { k: "p", le: f.recue.le };
+    if (f.recue.reparee && rienLu(f)) return { k: "p", le: f.recue.le };
     var m = manques(p, f);
     return m.length ? { k: "c", m: m } : { k: "a" };
   }
