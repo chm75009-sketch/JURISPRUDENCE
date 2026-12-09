@@ -302,6 +302,10 @@
   :root[data-role="parc"] .droit-parc{display:none}
   :root[data-role="gestion"] .onglets{display:none}
   :root[data-role="gestion"] #t-flotte-c{display:none}
+  .gestes-parc{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}
+  .gestes-parc .btn-gp{flex:1 1 160px;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--accent,#2f6df0);color:var(--accent,#2f6df0);background:#fff;text-decoration:none;font:600 14.5px/1.2 system-ui;text-align:center}
+  .indispo{display:block;margin:0 0 10px;padding:10px 12px;border-radius:10px;background:#fdecec;color:#8c1d1d;text-decoration:none;font:400 14px/1.4 system-ui}
+  .indispo b{font-weight:700}
 </style>
 <script>
   try {
@@ -488,6 +492,7 @@
 <script src="profil.js"></script>
 <script src="version.js"></script>
 <script src="parc-parametres.js"></script>
+<script src="parc-commun.js"></script>
 <script src="flotte.js"></script>
 <script src="fiches-recues.js"></script>
 <script src="alerte-permis.js" defer></script>
@@ -504,5 +509,6 @@
 })();
 </script>
 <script src="assistant.js" defer></script>
+<script>try { window.ParcCommun && window.ParcCommun.nav("parc"); } catch (e) {}</script>
 </body>
 </html>

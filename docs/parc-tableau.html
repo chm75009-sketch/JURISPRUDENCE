@@ -172,8 +172,9 @@
 
   <div class="liens">
     <a class="pri" href="flotte.html"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>Liste des véhicules</a>
-    <a class="sec" href="parc-depenses.html">Dépenses</a>
-    <a class="sec" href="parc-sinistres.html">Sinistres</a>
+    <a class="sec" href="parc-maintenance.html">Maintenance</a>
+    <a class="sec" href="parc-inspection.html">Faire une inspection</a>
+    <a class="sec" href="parc-rapports.html">Rapports</a>
   </div>
 
   <div class="grid">
@@ -184,6 +185,8 @@
     <section class="carte"><h2><span class="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7a4 4 0 1 1 6 0M4 21v-1a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v1"/></svg></span>Affectation des véhicules</h2><div id="affectation"></div></section>
 
     <section class="carte span2"><h2><span class="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M10.5 21a1.8 1.8 0 0 0 3 0"/></svg></span>Surveillance des échéances</h2><div id="surveillance"></div></section>
+
+    <section class="carte span2"><h2><span class="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-2.5 2.5 2 2L17 7a4 4 0 0 1-5 5l-6 6 3 3 6-6a4 4 0 0 1 5-5z"/></svg></span>Maintenance et disponibilité</h2><div id="maintenance"></div></section>
 
     <section class="carte span2"><h2><span class="hi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V5M4 19h16M8 16v-5M12 16V8M16 16v-7"/></svg></span>Coûts d'entretien</h2><div id="couts"></div></section>
 
@@ -196,6 +199,7 @@
 <script src="profil.js"></script>
 <script src="version.js"></script>
 <script src="parc-parametres.js"></script>
+<script src="parc-commun.js"></script>
 <script src="flotte.js"></script>
 <script src="parc-tableau.js"></script>
 <script src="recherche-parc.js"></script>
@@ -225,5 +229,6 @@
   });
 })();
 </script>
+<script>try { window.ParcCommun && window.ParcCommun.nav("accueil"); } catch (e) {}</script>
 </body>
 </html>
