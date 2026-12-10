@@ -40,6 +40,7 @@
 <script src="documents-transport.js"></script>
 <script src="conformite-transport.js"></script>
 <script src="echeances-salaries.js"></script>
+<script src="courriers-echeances.js"></script>
 <script src="barre.js"></script>
 <script src="installer.js"></script>
 <style>
@@ -600,6 +601,9 @@
     if (T.jour.length) res.push(T.jour.length + " aujourd'hui ou demain");
     if (T.semaine.length) res.push(T.semaine.length + " dans la semaine");
     if (T.mois.length) res.push(T.mois.length + " dans le mois");
+    var aEnvoyer = 0;
+    PERSONNES.forEach(function (p) { courriersDe(p).forEach(function (x) { if (!x.envoye) aEnvoyer++; }); });
+    if (aEnvoyer) res.push(aEnvoyer + " courrier" + (aEnvoyer > 1 ? "s" : "") + " prêt" + (aEnvoyer > 1 ? "s" : "") + " à envoyer");
     $("ech-res").textContent = res.length ? res.join(", ") : "rien dans le mois";
     function ligneEch(x) {
       var m = x.m, quand = m.j === null ? "date à saisir" : m.j < 0 ? "en retard, depuis le " + jj(m.date)
@@ -715,6 +719,36 @@
       '<span class="t"><b>' + ech(titre) + '</b>' + (sous ? '<span>' + ech(sous) + '</span>' : '') + '</span>' +
       (puce ? '<span class="puce ' + puce[0] + '">' + ech(puce[1]) + '</span>' : '') + '<span class="ch" aria-hidden="true">&rsaquo;</span></a>';
   }
+  /* LES COURRIERS PRÊTS (10 décembre 2026) : chaque échéance datée qui a sa
+     lettre (courriers-echeances.js), dans les quatre-vingt-dix jours ou en
+     retard, a sa ligne « Courrier », prête à envoyer, ou « envoyé le ... ». */
+  function courriersDe(p) {
+    var C = window.CourriersEcheances; if (!C) return [];
+    var vus = {};
+    return p.mes.filter(function (m) {
+      if (m.j === null || m.j > 90 || !C.modele(m.quoi)) return false;
+      var k = C.idDe(p.id, m.quoi, m.date); if (vus[k]) return false; vus[k] = 1; return true;
+    }).map(function (m) {
+      var mo = C.modele(m.quoi), e = C.etat(p.id, m.quoi, m.date);
+      return { m: m, objet: mo.objet, href: C.adresse(p.id, m.quoi, m.date), envoye: e && e.envoye ? e : null, gerer: !!mo.gerer };
+    });
+  }
+  function courriersHtml(p) {
+    var L = courriersDe(p); if (!L.length) return "";
+    return '<p class="mention">Courriers prêts pour ces échéances :</p>' + L.map(function (x) {
+      return lien(x.href, "Courrier : " + x.objet.charAt(0).toLowerCase() + x.objet.slice(1),
+        x.envoye ? "envoyé le " + jj(x.envoye.envoye) + " par " + x.envoye.par : (x.gerer ? "la lettre est dans Gérer" : "prêt à envoyer, échéance le " + jj(x.m.date)),
+        x.envoye ? ["v", "envoyé"] : ["o", "à envoyer"]);
+    }).join("");
+  }
+  function proceduresDe(id) {
+    var T = {}; try { T = JSON.parse(localStorage.getItem("procedures-salaries") || "{}") || {}; } catch (e) { T = {}; }
+    var L = Object.keys(T).map(function (k) { return T[k]; }).filter(function (x) { return x && x.sal === id && x.statut !== "archivee"; });
+    if (!L.length) return { dit: "aucune en cours", puce: null };
+    var fin = L.filter(function (x) { return x.registre; }).length, cours = L.length - fin;
+    return { dit: cours ? cours + " en cours" + (fin ? ", " + fin + " terminée" + (fin > 1 ? "s" : "") : "") : fin + " terminée" + (fin > 1 ? "s" : ""),
+      puce: cours ? ["o", "en cours"] : null };
+  }
   function remisesDe(id) {
     var R = {}; try { R = JSON.parse(localStorage.getItem("remises-personnel") || "{}") || {}; } catch (e) { R = {}; }
     var L = Object.keys(R).map(function (k) { return R[k]; }).filter(function (r) {
@@ -780,7 +814,9 @@
       lien("heures.html?s=" + encodeURIComponent(p.id), "Heures de travail") +
       lien("mes-documents.html?r=" + encodeURIComponent("salarie-" + p.id), "Coffre fort") +
       /* Les documents qu'on lui a transmis, avec leur date (10 décembre 2026). */
-      lien("remises.html?s=" + encodeURIComponent(p.id), "Documents transmis", remisesDe(p.id)));
+      lien("remises.html?s=" + encodeURIComponent(p.id), "Documents transmis", remisesDe(p.id)) +
+      /* Ses procédures disciplinaires et le suivi de leurs lettres (10 décembre 2026). */
+      lien("procedures.html?s=" + encodeURIComponent(p.id), "Procédures disciplinaires", proceduresDe(p.id).dit, proceduresDe(p.id).puce));
     if (transport && roulant(p)) {
       var c = "conformite-transport.html?c=" + encodeURIComponent(p.id) + "&e=";
       h += part("tachy", "Suivi de la carte conducteur", p.faits ? pu("o", p.faits + " à traiter") : "",
@@ -805,6 +841,7 @@
         p.mes.filter(function (m) { return m.j === null; }).map(function (m) {
           return lien(pageDe(m.quoi, p.id), m.quoi, "date à saisir", ["g", "à dater"], "g");
         }).join("") : "") +
+      courriersHtml(p) +
       '<p class="mention">Clignote : en retard. Rouge : sept jours. Orange : un mois.</p>');
     var n = (h.match(/<details class="part/g) || []).length;
     h = h.replace('<details class="part p-fiche"', '<div class="org-cols n' + n + '"><details class="part p-fiche"') + '</div>';
