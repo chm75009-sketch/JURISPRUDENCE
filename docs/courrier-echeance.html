@@ -144,7 +144,10 @@
 
   function ville() { var m = /\d{5}\s+(.+)$/.exec(net(profil.adresse)); return m ? m[1].trim() : ""; }
   function texte() {
-    var c = { quoi: QUOI, date: DATE }; Object.keys(V).forEach(function (k) { c[k] = V[k]; });
+    /* passe : l'échéance est dépassée, la lettre se met au passé ; f : la
+       salariée, pour les accords (10 décembre 2026). */
+    var c = { quoi: QUOI, date: DATE, passe: DATE < iso(new Date()), f: S.civ === "Madame" };
+    Object.keys(V).forEach(function (k) { c[k] = V[k]; });
     return { objet: M.objet, paras: M.corps(c) };
   }
   function signataire() {
