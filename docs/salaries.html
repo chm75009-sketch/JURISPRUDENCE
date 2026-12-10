@@ -843,10 +843,13 @@
     var cP = courriersDe(p).filter(function (x) { return !x.envoye; }).length, pr = proceduresDe(p.id);
     h += part("courriers", "Courriers et procédures",
       cP ? pu("o", cP + " courrier" + (cP > 1 ? "s" : "") + " à envoyer") : (pr.puce ? pu("o", "procédure en cours") : ""),
-      courriersHtml(p) +
-      lien("courriers.html?f=salarie&s=" + encodeURIComponent(p.id), "Courriers types", "congés, attestation, acompte, consigne, visite... à son nom") +
+      /* Les trois entrées d'abord, les courriers prêts ensuite : six courriers
+         prêts repoussaient les procédures hors de l'écran (seconde relecture
+         du 10 décembre 2026). */
       lien("procedures.html?s=" + encodeURIComponent(p.id), "Procédures disciplinaires", pr.dit, pr.puce) +
-      lien("remises.html?s=" + encodeURIComponent(p.id), "Documents transmis", remisesDe(p.id)));
+      lien("courriers.html?f=salarie&s=" + encodeURIComponent(p.id), "Courriers types", "congés, attestation, acompte, consigne, visite... à son nom") +
+      lien("remises.html?s=" + encodeURIComponent(p.id), "Documents transmis", remisesDe(p.id)) +
+      courriersHtml(p));
     var n = (h.match(/<details class="part/g) || []).length;
     h = h.replace('<details class="part p-fiche"', '<div class="org-cols n' + n + '"><details class="part p-fiche"') + '</div>';
     $("fiche").innerHTML = h;

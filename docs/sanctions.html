@@ -44,6 +44,7 @@
 <link rel="stylesheet" href="style.css">
 <script src="barre.js"></script>
 <script src="installer.js"></script>
+<script src="registre-sanctions.js"></script>
 <style>
   main.wrap{max-width:560px;padding-bottom:var(--e7)}
   .rappel-fiche{margin:14px 0 0;font-size:var(--t2);color:var(--texte-2)}
@@ -188,6 +189,7 @@
      qu'il ne prévoit pas est une mesure à discuter. */
   var NATURES = [
     { v: "avertissement", lib: "Avertissement" },
+    { v: "miseengarde", lib: "Mise en garde écrite" },
     { v: "blame", lib: "Blâme" },
     { v: "miseapied", lib: "Mise à pied disciplinaire" },
     { v: "mutation", lib: "Mutation disciplinaire" },
@@ -240,36 +242,13 @@
       return { id: slug(nom), nom: nom, emp: net(s.emp) };
     });
   }
-  function tout() {
-    try { return JSON.parse(localStorage.getItem(CLE) || "null") || {}; }
-    catch (e) { return {}; }
-  }
-  function garder(t) {
-    try { localStorage.setItem(CLE, JSON.stringify(t)); } catch (e) {}
-  }
-  function sanctionsDe(id) {
-    var L = tout()[id] || [];
-    return L.slice().sort(function (a, b) { return String(b.le).localeCompare(String(a.le)); });
-  }
-  function ajouter(id, s) {
-    var t = tout();
-    if (!t[id]) t[id] = [];
-    t[id].push(s);
-    garder(t);
-  }
-  function oter(id, rang) {
-    var t = tout(), L = t[id] || [];
-    var tri = sanctionsDe(id);
-    if (rang < 0 || rang >= tri.length) return;
-    var vise = tri[rang];
-    for (var i = 0; i < L.length; i++) {
-      if (L[i].le === vise.le && L[i].nature === vise.nature && L[i].motif === vise.motif) {
-        L.splice(i, 1); break;
-      }
-    }
-    t[id] = L;
-    garder(t);
-  }
+  /* Une entrée par sanction, depuis le 10 décembre 2026 : voir
+     registre-sanctions.js (deux appareils qui inscrivent chacun une sanction
+     au même salarié ne s'écrasent plus). */
+  var RS = window.RegistreSanctions;
+  function sanctionsDe(id) { return RS ? RS.de(id) : []; }
+  function ajouter(id, s) { if (RS) RS.ajouter(id, s); }
+  function oter(idSanction) { if (RS) RS.oter(idSanction); }
 
   /* CE QUI PEUT ENCORE ÊTRE INVOQUÉ, ET CE QUI NE LE PEUT PLUS.
      Trois ans depuis la date de la sanction (L. 1332-5), comptés jusqu'à
@@ -340,7 +319,7 @@
         (net(x.faits) ? ", faits du " + ech(dateFr(x.faits)) : "") + "</div>" +
         (net(x.motif) ? '<div class="m">' + ech(x.motif) + "</div>" : "") +
         '<div class="etat ' + e.etat + '">' + ech(e.dit) + "</div>" +
-        '<button type="button" data-oter="' + ech(s.id) + '" data-rang="' + i +
+        '<button type="button" data-oter="' + ech(s.id) + '" data-sanction="' + ech(x.id) +
         '">Retirer du registre</button></div>';
     }).join("");
   }
@@ -418,7 +397,7 @@
     Array.prototype.forEach.call(z.querySelectorAll("[data-oter]"), function (b) {
       b.addEventListener("click", function () {
         var id = b.getAttribute("data-oter");
-        oter(id, parseInt(b.getAttribute("data-rang"), 10));
+        oter(b.getAttribute("data-sanction"));
         ouvert[id] = true;
         rendre();
       });

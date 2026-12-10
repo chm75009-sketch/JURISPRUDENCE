@@ -371,6 +371,7 @@
 })();
 </script>
 <script src="base-documents.js"></script>
+<script src="registre-sanctions.js"></script>
 <script src="fiches-recues.js" defer></script>
 <script src="alerte-permis.js" defer></script>
 <script src="tableur-export.js"></script>
@@ -6054,6 +6055,7 @@
 
   function ouvrir(cle) {
     var doc = DOCS[cle]; if (!doc) return;
+    if (typeof sansProcedure === "function" && DOC_PROC && sansProcedure(cle)) return;
     /* Sous la convention 16, un contrat de travail s'écrit dans le module du
        transport, d'où qu'on vienne : la liste, la recherche, une adresse
        gerer.html#cdd. La page est remplacée, pas empilée : le Retour des
@@ -6117,7 +6119,19 @@
       });
     } else montrer();
   }
+  /* GÉRER OUVERT POUR UNE PROCÉDURE NE LE RESTE PAS (seconde relecture du
+     10 décembre 2026). « ?s=…&proc=… » range le Word chez ce salarié et cache
+     le bouton du registre : valable pour la lettre de la procédure, pas pour
+     les documents ouverts ensuite dans le même onglet. Revenir à la liste, ou
+     ouvrir un autre document, recharge Gérer sans ces paramètres. */
+  var DOC_PROC = new URLSearchParams(location.search).get("proc") ? (location.hash || "").replace(/^#/, "") : "";
+  function sansProcedure(cle) {
+    if (!DOC_PROC || cle === DOC_PROC) return false;
+    location.replace(location.pathname + (cle ? "#" + cle : ""));
+    return true;
+  }
   function revenir() {
+    if (sansProcedure("")) return;
     if (dictee && dictee.on) { try { dictee.reco.stop(); } catch (e) {} }
     ACTIF = null;
     $("e-doc").hidden = true;
@@ -6324,14 +6338,10 @@
     var eD = dateDe(V.eDate);
     var quand = eD ? apresJoursOuvrables(eD, 2) : AUJOURDHUI;
     var id = slugSanction(nom);
-    var T = {};
-    try { T = JSON.parse(localStorage.getItem("sanctions-salaries") || "null") || {}; } catch (e) { T = {}; }
-    if (!T[id]) T[id] = [];
     var le = iso(quand);
-    var deja = T[id].some(function (x) { return x.le === le && x.nature === nature; });
-    if (deja) { dire(nom + " : cette sanction est déjà au registre, au " + dateFr(quand) + "."); return; }
-    T[id].push({ le: le, nature: nature, motif: motif });
-    try { localStorage.setItem("sanctions-salaries", JSON.stringify(T)); } catch (e) {}
+    /* Une entrée par sanction (registre-sanctions.js, 10 décembre 2026). */
+    var pose = window.RegistreSanctions ? window.RegistreSanctions.ajouter(id, { le: le, nature: nature, motif: motif, faits: V.faits || "" }) : false;
+    if (!pose) { dire(nom + " : cette sanction est déjà au registre, au " + dateFr(quand) + "."); return; }
     dire(nom + " : sanction portée au registre des sanctions, au " + dateFr(quand) +
       ". Elle pourra être invoquée à l'appui d'une nouvelle poursuite jusqu'au " +
       dateFr(new Date(quand.getFullYear() + 3, quand.getMonth(), quand.getDate())) +
