@@ -377,6 +377,13 @@ Cas mesuré le 29 novembre 2026 - la simulation de bulletin de M. LACHHAB. Aprè
 le changement du code NAF en 56.10A, j'ai refait le PDF et je l'ai envoyé dans
 la foulée, sans qu'elle l'ait demandé. Elle a refusé l'envoi.
 
+**Un dossier par message. On ne mêle jamais deux clients.** Cas mesuré le
+10 décembre 2026 : à la fin d'un compte rendu sur l'application de T.E.C, les
+questions en suspens de BLU BLU (viande hachée, export Nomos) ont été ajoutées
+dans la même liste, comme si les deux dossiers n'en faisaient qu'un. Ils n'ont
+aucun lien. Une réponse ne parle que du dossier dont il est question ; les
+autres attendent qu'on y revienne.
+
 **Ne pas être pressé. On finit d'abord, puis on fait le point.** Posé le
 13 novembre 2026, dans ces termes : « pourquoi tu es toujours très pressé ?
 attends qu'on finisse déjà. » Quand un document est produit, je ne l'envoie
