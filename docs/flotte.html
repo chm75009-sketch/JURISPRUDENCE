@@ -306,6 +306,9 @@
   .gestes-parc .btn-gp{flex:1 1 160px;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--accent,#2f6df0);color:var(--accent,#2f6df0);background:#fff;text-decoration:none;font:600 14.5px/1.2 system-ui;text-align:center}
   .indispo{display:block;margin:0 0 10px;padding:10px 12px;border-radius:10px;background:#fdecec;color:#8c1d1d;text-decoration:none;font:400 14px/1.4 system-ui}
   .indispo b{font-weight:700}
+  .ret-l{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--filet);font:400 var(--t2)/1.35 system-ui}
+  .ret-l small{display:block;color:var(--texte-2);font-size:13px}
+  .ret-l button{width:auto;min-height:40px;margin:0;padding:0 14px;flex:none}
   /* MODIFIER, PUIS VALIDER (10 décembre 2026). La fiche s'ouvre en lecture ;
      « Modifier » ouvre la saisie, « Valider » enregistre, « Annuler » jette.
      Pendant la saisie, la barre reste en haut de l'écran. */
@@ -427,6 +430,7 @@
          véhicules. -->
     <div class="barre" style="margin-top:22px">
       <button type="button" id="v-ajouter">+ Ajouter un véhicule</button>
+      <button type="button" class="second" id="v-excel">État du parc en Excel</button>
       <button type="button" class="second" id="v-annuler" hidden>Annuler la dernière importation</button>
     </div>
 
@@ -455,6 +459,13 @@
 
     <!-- « Vider la flotte » derrière un repli, loin de « Ajouter ». Relevé le
          27 septembre 2026. -->
+    <!-- LES VÉHICULES RETIRÉS (10 décembre 2026) : archivés avec leur fiche,
+         ils peuvent être remis en cas d'erreur. -->
+    <details class="repli" id="repli-retires" hidden>
+      <summary>Véhicules retirés</summary>
+      <div class="corps" id="retires"></div>
+    </details>
+
     <details class="repli" id="repli-vider" hidden>
       <summary>Effacer</summary>
       <div class="corps">
