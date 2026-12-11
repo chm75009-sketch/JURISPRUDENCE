@@ -473,6 +473,13 @@ Quand on ne sait pas, écrire « je n'ai pas trouvé » et s'arrêter là.
 
 **Générer tous les .docx avec `python-docx`, jamais avec la bibliothèque JavaScript `docx`.**
 
+**La pagination se met toujours en haut, au milieu, sous la forme « Page 1 sur N »,
+« Page 2 sur N »… jusqu'à « Page N sur N ». Jamais en bas.** Posé le 11 décembre
+2026, après des conclusions livrées avec la pagination en bas de page.
+
+**Les modifications apportées à un document de l'utilisatrice s'écrivent en rouge**,
+pour qu'elle les voie. Posé le même jour.
+
 Motif : les fichiers produits par `docx` (JS) sont refusés par Microsoft Word —
 « Impossible d'ouvrir le fichier Office Open XML. Des problèmes ont été décelés
 dans son contenu. » Le problème est récurrent et coûte un temps considérable à
