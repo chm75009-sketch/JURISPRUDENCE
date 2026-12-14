@@ -421,6 +421,9 @@
     var R = [
       { id: "accueil", nom: "Tableau de bord", href: "parc-tableau.html" },
       { id: "parc", nom: "Parc", href: "flotte.html" },
+      /* Le carburant à part (14 décembre 2026) : le chef de parc le
+         consulte souvent, il ne doit pas être au fond de chaque fiche. */
+      { id: "carburant", nom: "Carburant", href: "parc-carburant.html" },
       { id: "conducteurs", nom: "Conducteurs", href: role() === "parc" ? "flotte.html?vue=conducteurs" : "salaries.html?g=roulant" },
       { id: "conformite", nom: "Conformité", href: "parc-conformite.html" },
       { id: "maintenance", nom: "Maintenance", href: "parc-maintenance.html" },
