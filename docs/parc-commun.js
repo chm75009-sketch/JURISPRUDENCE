@@ -464,11 +464,11 @@
     if (document.getElementById("pc-style")) return;
     var s = document.createElement("style"); s.id = "pc-style";
     s.textContent =
-      ".pc-nav{display:block;padding:12px 0 4px;margin:0 0 4px}" +
-      ".pc-nav span{display:block;font:600 12px/1.2 system-ui;color:#5b6676;margin:0 0 5px}" +
-      ".pc-nav select{display:block;width:100%;min-height:50px;padding:10px 40px 10px 14px;border:2px solid #16233a;border-radius:12px;" +
-      "background:#fff url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9'%3E%3Cpath d='M1 1l6 6 6-6' fill='none' stroke='%2316233a' stroke-width='2.2'/%3E%3C/svg%3E\") no-repeat right 14px center;" +
-      "color:#16233a;font:700 17px/1.2 system-ui;-webkit-appearance:none;appearance:none;cursor:pointer}" +
+      ".pc-nav{display:flex;gap:8px;overflow-x:auto;-webkit-overflow-scrolling:touch;padding:12px 0 4px;margin:0 0 4px;scrollbar-width:none}" +
+      ".pc-nav::-webkit-scrollbar{display:none}" +
+      ".pc-nav a{flex:none;display:inline-flex;align-items:center;min-height:40px;padding:8px 14px;border-radius:999px;" +
+      "border:1px solid #d6dce5;background:#fff;color:#16233a;text-decoration:none;font:600 14px/1 system-ui;white-space:nowrap}" +
+      ".pc-nav a.ici{background:#16233a;border-color:#16233a;color:#fff}" +
       ".pc-hist{display:flex;flex-direction:column;border:1px solid #e6eaf0;border-radius:12px;overflow:hidden;background:#fff}" +
       ".pc-hs{font:700 16px/1.3 system-ui;margin:14px 2px 8px;color:#1f2a44}.pc-hs span{font-weight:400;color:#666}" +
       ".pc-htot{margin:8px 2px 0;font:400 14.5px/1.4 system-ui}" +
@@ -492,25 +492,14 @@
   function nav(actif) {
     style();
     if (document.querySelector(".pc-nav")) return;
-    /* UN MENU DÉROULANT AU LIEU DE LA RANGÉE DE BOUTONS (14 décembre 2026).
-       La rangée défilait de côté et encombrait le haut de chaque page : le
-       menu dit où l'on est, et ouvre la liste des rubriques au toucher. Le
-       contenu des pages ne change pas. */
-    var R = rubriques(), connu = R.some(function (r) { return r.id === actif; });
-    var h = '<nav class="pc-nav" aria-label="Rubriques du parc"><label><span>Rubrique du parc</span><select id="pc-rubrique">' +
-      (connu ? "" : '<option value="" selected>- choisir une rubrique -</option>') +
-      R.map(function (r) {
-        return '<option value="' + ech(r.href) + '"' + (r.id === actif ? " selected" : "") + ">" + ech(r.nom) + "</option>";
-      }).join("") + "</select></label></nav>";
+    var h = '<nav class="pc-nav" aria-label="Rubriques du parc">' + rubriques().map(function (r) {
+      return '<a href="' + r.href + '"' + (r.id === actif ? ' class="ici" aria-current="page"' : "") + ">" + ech(r.nom) + "</a>";
+    }).join("") + "</nav>";
     var haut = document.querySelector("main .haut") || document.querySelector(".haut");
     if (haut) haut.insertAdjacentHTML("afterend", h);
     else { var m = document.querySelector("main"); if (m) m.insertAdjacentHTML("afterbegin", h); }
-    var sel = document.getElementById("pc-rubrique");
-    if (sel) sel.addEventListener("change", function () {
-      if (!sel.value) return;
-      try { if (window.Ouverture && window.Ouverture.montrer) window.Ouverture.montrer(); } catch (e) {}
-      location.href = sel.value;
-    });
+    var ici = document.querySelector(".pc-nav a.ici");
+    if (ici && ici.scrollIntoView) try { ici.scrollIntoView({ block: "nearest", inline: "center" }); } catch (e) {}
   }
 
   /* LA DICTÉE PARTOUT DANS LE PARC (10 décembre 2026). Demande de ce jour :
