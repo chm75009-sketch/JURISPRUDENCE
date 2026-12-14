@@ -27,8 +27,12 @@
   .cb-alerte.rouge,.cb-alerte.tres{background:#fdeaea;color:#8a1c16;border-color:#f3b4b0}
   .cb-alerte.tres{background:var(--cb-rouge);color:#fff;border-color:var(--cb-rouge)}
 
-  .cb-aj{margin:14px 0 0;background:var(--cb-carte);border:1px solid var(--cb-filet);border-radius:14px;padding:0 14px}
-  .cb-aj summary{min-height:50px;display:flex;align-items:center;font:700 16px system-ui;cursor:pointer;color:var(--cb-encre)}
+  /* Deux onglets : la fiche à remplir, l'historique (14 décembre 2026). */
+  .cb-ong{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:14px 0 0;padding:5px;background:#dfe5ee;border-radius:14px}
+  .cb-ong button{min-height:48px;border:0;border-radius:10px;background:none;color:var(--cb-encre-2);font:700 16px system-ui;cursor:pointer}
+  .cb-ong button[aria-selected="true"]{background:var(--cb-carte);color:var(--cb-encre);box-shadow:0 1px 3px rgba(22,35,58,.18)}
+  .cb-aj{margin:14px 0 0;background:var(--cb-carte);border:1px solid var(--cb-filet);border-radius:14px;padding:16px 14px 6px}
+  .cb-bien{color:#14572f;font-weight:600}
   .cb-gr{display:grid;grid-template-columns:1fr;gap:10px}
   @media (min-width:560px){.cb-gr{grid-template-columns:1fr 1fr}}
   .cb-gr label{display:flex;flex-direction:column;gap:5px}
