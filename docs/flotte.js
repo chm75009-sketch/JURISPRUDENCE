@@ -1244,6 +1244,7 @@
   function estPlein(it) {
     return !!net(it && it.litres) || /^\s*(carburant|gasoil|gazole|essence|plein( de (carburant|gasoil|gazole|essence))?)\s*$/i.test(String((it && it.objet) || ""));
   }
+  function estCT(it) { return !!it && (it.auto === "ct" || /^\s*contr[oô]le technique\s*$/i.test(String(it.objet || ""))); }
   function pleinsDe(v) {
     return (v.interventions || []).filter(estPlein).slice().sort(function (a, b) {
       var x = net(a.date), y = net(b.date);
@@ -1957,10 +1958,17 @@
       '<span class="it-l-n">' + (n ? ech(n) : '<i>à compléter</i>') + "</span>";
   }
   function interventionsHtml(v) {
-    var L = v.interventions || [];
+    /* LE CARBURANT N'EST PAS DE L'ENTRETIEN (14 décembre 2026, demande du chef
+       de parc). Les pleins se lisent et se notent dans la rubrique Carburant ;
+       ici ne restent que les travaux. Les numéros gardés sont ceux de la liste
+       entière, pour que modifier ou retirer touche la bonne ligne. */
+    var Ltout = v.interventions || [];
+    /* Le contrôle technique non plus : il a sa rubrique (parc-controle.html). */
+    var horsEntretien = function (it) { return estPlein(it) || estCT(it); };
+    var L = Ltout.filter(function (it) { return !horsEntretien(it); });
     /* Du plus ancien au plus récent (11 décembre 2026) ; une intervention
        sans date, celle qu'on vient d'ajouter, reste en bas. */
-    var ordre = L.map(function (it, idx) { return { it: it, idx: idx }; }).sort(function (a, b) {
+    var ordre = Ltout.map(function (it, idx) { return { it: it, idx: idx }; }).filter(function (o) { return !horsEntretien(o.it); }).sort(function (a, b) {
       var x = net(a.it && a.it.date), y = net(b.it && b.it.date);
       if (!x !== !y) return x ? -1 : 1;
       return x < y ? -1 : (x > y ? 1 : a.idx - b.idx);
@@ -2024,8 +2032,9 @@
       if (t) t.innerHTML = "Coût de l'intervention : <b>" + euros(c.total) + "</b>" + ech(detailCout(c));
     });
     var cu = cadre.querySelector(".it-cumul");
+    var nI = (v.interventions || []).filter(function (it) { return !estPlein(it) && !estCT(it); }).length;
     if (cu) cu.innerHTML = "Total dépensé sur ce véhicule : <b>" + euros(cumulVehicule(v)) + "</b>, sur " +
-      (v.interventions || []).length + " intervention" + ((v.interventions || []).length > 1 ? "s" : "");
+      nI + " intervention" + (nI > 1 ? "s" : "");
     var sousTitre = cadre.querySelector(".tt .sous");
     if (sousTitre) {
       var genre = "";
@@ -3523,7 +3532,7 @@
     return true;
   }
 
-  window.Flotte = { echeances: toutesEcheances, etatParc: etatParc, exporterEtatParc: exporterEtatParc, rendre: function () { try { rendre(); } catch (e) {} },
+  window.Flotte = { echeances: toutesEcheances, echeancesVehicule: echeancesVehicule, etatParc: etatParc, exporterEtatParc: exporterEtatParc, rendre: function () { try { rendre(); } catch (e) {} },
     /* La liste des salariés avec la réponse « roulant » de leur fiche
        (7 décembre 2026). conformite-transport.js la demandait déjà ici, mais
        elle n'était pas donnée : la page des salariés rangeait alors un

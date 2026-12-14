@@ -168,6 +168,7 @@
       { page: "parc-tableau.html", nom: "Tableau de bord du parc" },
       { page: "flotte.html", nom: "Parc : les véhicules" },
       { page: "parc-carburant.html", nom: "Carburant" },
+      { page: "parc-controle.html", nom: "Contrôle technique" },
       { page: "parc-conformite.html", nom: "Conformité" },
       { page: "parc-maintenance.html", nom: "Maintenance" },
       { page: "parc-inspection.html", nom: "Faire une inspection" },
