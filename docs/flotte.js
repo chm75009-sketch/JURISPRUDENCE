@@ -517,6 +517,13 @@
     return R;
   }
   function enEdition(id) { return !!brouillon[id]; }
+  /* La touche « Rafraîchir » ne jette pas un brouillon sans prévenir. */
+  window.addEventListener("load", function () {
+    if (window.Barre && window.Barre.garde) window.Barre.garde(function () {
+      return Object.keys(brouillon).some(brouillonChange)
+        ? "Une modification n'est pas encore validée : rafraîchir l'écran la perdra. Rafraîchir quand même ?" : "";
+    });
+  });
   function brouillonChange(id) {
     var b = brouillon[id]; if (!b) return false;
     if (!b.base) return true;
@@ -1933,6 +1940,22 @@
     return p.length ? " (" + p.join(", ") + ")" : "";
   }
 
+  /* Les lignes ouvertes, gardées quand la fiche se redessine. */
+  var itOuvertes = {};
+  function dateCourte(d) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(net(d));
+    return m ? m[3] + "/" + m[2] + "/" + m[1] : net(d);
+  }
+  function natureInter(it) {
+    var L = [net(it && it.objet)].concat(((it && it.objetsSuite) || []).map(net)).filter(Boolean);
+    return L.join(" + ");
+  }
+  function ligneInterHtml(it) {
+    var n = natureInter(it);
+    return '<span class="it-l-d">' + (net(it.date) ? ech(dateCourte(it.date)) : '<i>sans date</i>') + "</span>" +
+      '<span class="it-l-k">' + (net(it.km) ? ech(milliers(String(it.km).replace(/\s/g, ""))) + " km" : "") + "</span>" +
+      '<span class="it-l-n">' + (n ? ech(n) : '<i>à compléter</i>') + "</span>";
+  }
   function interventionsHtml(v) {
     var L = v.interventions || [];
     /* Du plus ancien au plus récent (11 décembre 2026) ; une intervention
@@ -1946,10 +1969,18 @@
       var datees = ordre.filter(function (o) { return net(o.it && o.it.date); }).reverse();
       ordre = datees.concat(ordre.filter(function (o) { return !net(o.it && o.it.date); }));
     }
+    /* UNE LIGNE PAR INTERVENTION, COMME DANS LE TABLEAU EXCEL (14 décembre
+       2026, demande du chef de parc). La date, les kilomètres et la nature des
+       travaux restent toujours visibles ; toucher la ligne ouvre la fiche
+       entière, pour corriger le texte, et la retoucher la referme. Une
+       intervention qu'on vient d'ajouter s'ouvre d'elle-même. */
     var rows = ordre.map(function (o) { var it = o.it, idx = o.idx;
       var c = coutInter(it);
       var pref = "i-" + v.id + "-" + idx;
-      return '<div class="it-carte" data-itc="' + ech(v.id) + "|" + idx + '">' +
+      var cleO = v.id + "|" + idx;
+      return '<details class="it-pli" data-itp="' + ech(cleO) + '"' + (itOuvertes[cleO] ? " open" : "") + ">" +
+        '<summary class="it-ligne">' + ligneInterHtml(it) + "</summary>" +
+        '<div class="it-carte" data-itc="' + ech(v.id) + "|" + idx + '">' +
         '<div class="gr">' + CHAMPS_I.filter(function (ch) {
           /* « Pièce posée » n'est plus proposée (14 décembre 2026, demande du
              chef de parc) ; une pièce déjà saisie reste montrée. */
@@ -1966,12 +1997,13 @@
         }).join("") + "</div>" +
         '<div class="it-total">Coût de l\'intervention : <b>' + euros(c.total) + "</b>" + ech(detailCout(c)) + "</div>" +
         (peutSupprimer() ? '<div class="actions"><button type="button" class="lien" data-it-sup="' + ech(v.id) + "|" + idx + '">Retirer cette intervention</button></div>' : "") +
-        "</div>";
+        "</div></details>";
     }).join("");
     var cum = cumulVehicule(v);
     return '<div class="inter"><p class="pt">Entretien et interventions</p>' +
       (L.length > 1 && window.ParcCommun && window.ParcCommun.boutonOrdre ? '<div class="pc-ordre-l">' + window.ParcCommun.boutonOrdre() + "</div>" : "") +
-      (L.length ? rows : '<p class="pnon2">Aucune intervention enregistrée pour ce véhicule.</p>') +
+      (L.length ? '<div class="it-tab"><div class="it-tete" aria-hidden="true"><span>Date</span><span>Kilomètres</span><span>Nature des travaux</span></div>' +
+        rows + "</div>" : '<p class="pnon2">Aucune intervention enregistrée pour ce véhicule.</p>') +
       '<div class="barre2"><button type="button" class="second" data-it-add="' + ech(v.id) + '">+ Ajouter une intervention</button></div>' +
       (L.length ? '<div class="it-cumul">Total dépensé sur ce véhicule : <b>' + euros(cum) + "</b>, sur " +
         L.length + " intervention" + (L.length > 1 ? "s" : "") + "</div>" : "") +
@@ -2036,6 +2068,14 @@
     var d = z.querySelector("details.mots-tous"); if (d && !b.classList.contains("sugg")) d.open = false;
   });
 
+  /* Une ligne ouverte ou refermée à la main le reste au prochain dessin. */
+  document.addEventListener("toggle", function (ev) {
+    var d = ev.target;
+    if (!d || !d.matches || !d.matches("details.it-pli")) return;
+    var k = d.getAttribute("data-itp");
+    if (d.open) itOuvertes[k] = 1; else delete itOuvertes[k];
+  }, true);
+
   function brancherInterventions(cadre, idV) {
     function setVal(idx, key, value) {
       var T = vehicules();
@@ -2054,12 +2094,20 @@
       });
       garderVehicules(T);
     }
+    /* La ligne repliée suit ce qu'on tape dans la fiche ouverte. */
+    function majLigne(carte, idx) {
+      var p = carte.parentNode, s = p && p.querySelector ? p.querySelector(":scope > summary.it-ligne") : null;
+      if (!s) return;
+      vehicules().forEach(function (x) {
+        if (x.id === idV && x.interventions && x.interventions[idx]) s.innerHTML = ligneInterHtml(x.interventions[idx]);
+      });
+    }
     Array.prototype.forEach.call(cadre.querySelectorAll(".it-carte"), function (carte) {
       var idx = parseInt(carte.getAttribute("data-itc").split("|")[1], 10);
       /* Les champs simples : date, kilométrage, heures, montants. */
       Array.prototype.forEach.call(carte.querySelectorAll("[data-chi]"), function (el) {
         var quand = (el.type === "date") ? "change" : "input";
-        el.addEventListener(quand, function () { setVal(idx, el.getAttribute("data-chi"), el.value); majCout(cadre, idV); });
+        el.addEventListener(quand, function () { setVal(idx, el.getAttribute("data-chi"), el.value); majCout(cadre, idV); majLigne(carte, idx); });
       });
       /* Les listes déroulantes, et leur « Autres » qui ouvre le champ libre. */
       Array.prototype.forEach.call(carte.querySelectorAll("[data-chi-sel]"), function (sel) {
@@ -3686,6 +3734,7 @@
           if (x.id !== vida) return;
           x.interventions = x.interventions || [];
           x.interventions.push({ date: iso(new Date()), taux: TAUX_UNIQUE });
+          itOuvertes[x.id + "|" + (x.interventions.length - 1)] = 1;
         });
         garderVehicules(Ta);
         rendre();
@@ -3699,6 +3748,8 @@
         Ti.forEach(function (x) {
           if (x.id === duoi[0] && x.interventions) x.interventions.splice(parseInt(duoi[1], 10), 1);
         });
+        /* Les numéros glissent d'un cran : les lignes de ce camion se referment. */
+        Object.keys(itOuvertes).forEach(function (k) { if (k.indexOf(duoi[0] + "|") === 0) delete itOuvertes[k]; });
         garderVehicules(Ti);
         rendre();
         return;
