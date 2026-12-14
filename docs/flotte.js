@@ -408,7 +408,11 @@
   var CHAMPS_I = [
     { c: "date", lib: "Date de l'intervention", t: "date" },
     { c: "km", lib: "Kilométrage", t: "num" },
-    { c: "objet", lib: "Nature des travaux", t: "liste", parc: "typeDepense", large: true },
+    /* TEXTE LIBRE (14 décembre 2026). Demande du chef de parc : « supprimer
+       les mots et laisser la possibilité d'un texte libre... on change
+       rarement qu'une seule chose ». La liste des natures n'est plus proposée ;
+       ce qui a déjà été choisi reste, tel quel, dans le texte. */
+    { c: "objet", lib: "Nature des travaux", t: "textarea", large: true },
     { c: "par", lib: "Fait par (atelier interne ou prestataire)", t: "liste", parc: "entreprises", avant: ["Atelier interne"], large: true },
     { c: "piece", lib: "Pièce posée", t: "liste", parc: "typePiece", large: true },
     { c: "heures", lib: "Main d'oeuvre interne, nombre d'heures", t: "heures" },
@@ -1212,7 +1216,7 @@
 
   /* LES PLEINS D'UN VÉHICULE, du plus ancien au plus récent. */
   function estPlein(it) {
-    return !!net(it && it.litres) || /carbur|gasoil|gazole|essence|plein/i.test(String((it && it.objet) || ""));
+    return !!net(it && it.litres) || /^\s*(carburant|gasoil|gazole|essence|plein( de (carburant|gasoil|gazole|essence))?)\s*$/i.test(String((it && it.objet) || ""));
   }
   function pleinsDe(v) {
     return (v.interventions || []).filter(estPlein).slice().sort(function (a, b) {
@@ -1889,7 +1893,8 @@
         '<input type="text" data-chi-txt="' + ch.c + '" id="' + id + '" placeholder="Préciser" value="' +
         ech(autre ? v : "") + '"' + (autre ? "" : " hidden") + ' style="margin-top:8px">';
     } else if (ch.t === "textarea") {
-      h += '<textarea id="' + id + '" data-chi="' + ch.c + '">' + ech(valeur) + "</textarea>";
+      h += '<textarea id="' + id + '" data-chi="' + ch.c + '" rows="3"' +
+        (/^objet/.test(ch.c) ? ' placeholder="Les travaux faits, en toutes lettres"' : "") + ">" + ech(valeur) + "</textarea>";
     } else {
       var type = ch.t === "date" ? "date" : "text";
       if (ch.c === "taux" && v === "") valeur = TAUX_UNIQUE;
@@ -1926,12 +1931,15 @@
       var pref = "i-" + v.id + "-" + idx;
       return '<div class="it-carte" data-itc="' + ech(v.id) + "|" + idx + '">' +
         '<div class="gr">' + CHAMPS_I.filter(function (ch) {
-          return ch.c !== "litres" || net(it.litres) || /carbur|gasoil|gazole|essence|plein/i.test(String(it.objet || ""));
+          /* « Pièce posée » n'est plus proposée (14 décembre 2026, demande du
+             chef de parc) ; une pièce déjà saisie reste montrée. */
+          if (ch.c === "piece") return !!net(it.piece);
+          return ch.c !== "litres" || net(it.litres) || /^\s*(carburant|gasoil|gazole|essence|plein( de (carburant|gasoil|gazole|essence))?)\s*$/i.test(String(it.objet || ""));
         }).map(function (ch) {
           var hh = champIHtml(ch, it[ch.c], pref);
           if (ch.c !== "objet") return hh;
           (it.objetsSuite || []).forEach(function (o, j) {
-            hh += '<div class="it-tr">' + champIHtml({ c: "objet~" + j, lib: "Intervention n° " + (j + 2), t: "liste", parc: "typeDepense", large: true }, o, pref) +
+            hh += '<div class="it-tr">' + champIHtml({ c: "objet~" + j, lib: "Intervention n° " + (j + 2), t: "textarea", large: true }, o, pref) +
               '<button type="button" class="it-tr-x" data-it-tr-sup="' + ech(v.id) + "|" + idx + "|" + j + '" aria-label="Retirer cette intervention">×</button></div>';
           });
           return hh + '<div class="it-tr-l"><button type="button" class="second it-tr-add" data-it-tr-add="' + ech(v.id) + "|" + idx + '">+ Ajouter une intervention</button></div>';
