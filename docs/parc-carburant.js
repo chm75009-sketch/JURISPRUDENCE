@@ -33,6 +33,7 @@
      (le retour depuis la fiche d'un camion ramène au même onglet). */
   var vue = "noter";
   try { if (window.sessionStorage.getItem("cb-vue") === "histo") vue = "histo"; } catch (e) {}
+  try { if (new URLSearchParams(location.search).get("camion")) vue = "noter"; } catch (e) {}
 
   function deci(n, k) { return n.toFixed(k == null ? 1 : k).replace(".", ","); }
   function km(n) { return P.entier(n) + " km"; }
@@ -177,7 +178,11 @@
       .sort(function (a, b) { return P.immat(a).localeCompare(P.immat(b), "fr"); });
     return '<div class="cb-aj" id="cb-aj"><div class="cb-gr">' +
       '<label><span>Camion</span><select id="p-veh"><option value="">- choisir -</option>' +
-      V.map(function (v) { return '<option value="' + ech(v.id) + '">' + ech(P.immat(v)) + "</option>"; }).join("") + "</select></label>" +
+      V.map(function (v) { return '<option value="' + ech(v.id) + '">' + ech(P.immat(v)) + "</option>"; }).join("") +
+      '<option value="__neuf">+ Nouveau camion, pas dans la liste</option></select></label>' +
+      /* Un camion qui n'est pas encore dans le parc s'ajoute ici, par sa
+         plaque (14 décembre 2026) ; il se complète ensuite dans « Parc ». */
+      '<label id="p-neuf-l" hidden><span>Plaque du nouveau camion</span><input id="p-neuf" type="text" autocomplete="off" placeholder="ex. AB-123-CD" style="text-transform:uppercase"></label>' +
       '<label><span>Chauffeur</span><select id="p-ch"><option value="">- à préciser -</option>' +
       C.map(function (s) { return '<option value="' + ech(s.id) + '">' + ech(s.nom) + "</option>"; }).join("") + "</select></label>" +
       '<label><span>Date</span><input id="p-date" type="date" value="' + P.iso() + '"></label>' +
@@ -198,14 +203,35 @@
         deci(r.litres, r.litres % 1 ? 1 : 0) + " L." : "";
     }
     $("p-veh").addEventListener("change", function () {
+      $("p-neuf-l").hidden = this.value !== "__neuf";
+      if (this.value === "__neuf") $("p-neuf").focus();
       var v = P.vehicule(this.value); if (v && net(v.conducteur)) $("p-ch").value = net(v.conducteur);
       dernierPlein();
     });
+    /* Venu de la fiche d'un camion : ce camion est déjà choisi. */
+    var vu = null; try { vu = new URLSearchParams(location.search).get("camion"); } catch (e) {}
+    if (vu && P.vehicule(vu)) { $("p-veh").value = vu; $("p-veh").dispatchEvent(new Event("change")); }
     $("p-ok").addEventListener("click", function () {
       var vid = $("p-veh").value, k = net($("p-km").value).replace(/\s/g, ""), l = net($("p-l").value).replace(".", ","), dit = $("p-dit");
-      if (!vid || !(fnum(k) > 0) || !(fnum(l) > 0)) { dit.textContent = "Choisissez le camion, et indiquez le kilométrage et les litres."; return; }
+      dit.className = "cb-dit";
+      var plaque = net($("p-neuf").value).toUpperCase().replace(/\s+/g, "-");
+      if (!vid || (vid === "__neuf" && !plaque) || !(fnum(k) > 0) || !(fnum(l) > 0)) {
+        dit.textContent = vid === "__neuf" && !plaque ? "Tapez la plaque du nouveau camion." : "Choisissez le camion, et indiquez le kilométrage et les litres."; return;
+      }
       var date = $("p-date").value || P.iso(), ch = $("p-ch").value;
       var L = P.vehicules();
+      if (vid === "__neuf") {
+        var deja = L.filter(function (v) { return net(v.immat).toUpperCase().replace(/[^A-Z0-9]/g, "") === plaque.replace(/[^A-Z0-9]/g, ""); })[0];
+        if (deja) vid = deja.id;
+        else {
+          vid = "v" + Date.now().toString(36);
+          L.push({ id: vid, immat: plaque, genre: "", interventions: [] });
+          P.noter("Véhicule ajouté", plaque + " (depuis le carburant)", vid);
+          var opt = document.createElement("option"); opt.value = vid; opt.textContent = plaque;
+          $("p-veh").insertBefore(opt, $("p-veh").querySelector('option[value="__neuf"]'));
+        }
+        $("p-veh").value = vid; $("p-neuf").value = ""; $("p-neuf-l").hidden = true;
+      }
       L.forEach(function (v) {
         if (String(v.id) !== String(vid)) return;
         v.interventions = (v.interventions || []).concat([{ date: date, km: k, objet: "Carburant", litres: l, chauffeur: ch }]);
@@ -219,7 +245,12 @@
          pour le plein suivant. */
       $("p-km").value = ""; $("p-l").value = "";
       dit.className = "cb-dit cb-bien";
-      dit.textContent = "Plein enregistré : " + P.immat(v0) + ", " + l + " L à " + P.entier(fnum(k)) + " km, le " + P.enFrancais(date) + ".";
+      /* Ce qu'il a consommé depuis le plein précédent, tout de suite. */
+      var A0 = analyse(v0), r0 = null;
+      A0.pleins.forEach(function (r) { if (r.date === date && r.km === fnum(k)) r0 = r; });
+      dit.textContent = "Plein enregistré : " + P.immat(v0) + ", " + l + " L à " + P.entier(fnum(k)) + " km, le " + P.enFrancais(date) + "." +
+        (r0 && r0.conso != null ? " Depuis le plein précédent : " + P.entier(r0.dist) + " km parcourus, " + deci(r0.conso) + " L aux 100 km." :
+          (r0 && r0.anomalie ? " Kilométrage à vérifier : " + r0.anomalie + "." : " Premier plein de ce camion : la consommation se calculera au suivant."));
       dernierPlein();
       rendre();
     });

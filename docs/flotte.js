@@ -1320,7 +1320,8 @@
         '<span class="pl-k">' + (net(it.km) ? ech(milliers(net(it.km))) + " km" : "") + "</span>" +
         '<span class="pl-v">' + (litresNb(it) ? ech(String(it.litres).replace(".", ",")) + " L" : "") + "</span></div>";
     }).join("") + "</div>" +
-      (total ? '<p class="pl-tot">Total : <b>' + ech(milliers(Math.round(total))) + " L</b> en " + P.length + " plein" + (P.length > 1 ? "s" : "") + "</p>" : "");
+      (total ? '<p class="pl-tot">Total : <b>' + ech(milliers(Math.round(total))) + " L</b> en " + P.length + " plein" + (P.length > 1 ? "s" : "") + "</p>" : "") +
+      '<div class="gestes-parc"><a class="btn-gp" href="parc-carburant.html?camion=' + encodeURIComponent(v.id) + '">+ Noter un plein pour ce camion</a></div>';
   }
 
   /* Ce qu'indique la ligne d'une rubrique fermée. */
@@ -1631,7 +1632,8 @@
      depuis la fiche du véhicule. */
   function gestesParc(v) {
     return '<div class="gestes-parc"><a class="btn-gp" href="parc-maintenance.html?nouveau=' + encodeURIComponent(v.id) + '">Signaler un problème</a>' +
-      '<a class="btn-gp" href="parc-inspection.html?v=' + encodeURIComponent(v.id) + '">Faire une inspection</a></div>';
+      '<a class="btn-gp" href="parc-inspection.html?v=' + encodeURIComponent(v.id) + '">Faire une inspection</a>' +
+      '<a class="btn-gp" href="parc-carburant.html?camion=' + encodeURIComponent(v.id) + '">Noter un plein</a></div>';
   }
   function indispoHtml(v) {
     var o = window.ParcCommun ? window.ParcCommun.indisponibles()[v.id] : null;

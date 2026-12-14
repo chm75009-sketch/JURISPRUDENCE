@@ -3,7 +3,7 @@
   "short_name": "Jurisprudence",
   "description": "Recherche jurisprudentielle en texte intégral dans la base ouverte Judilibre (Cour de cassation, cours d'appel, tribunaux judiciaires).",
   "lang": "fr",
-  "version": "13.97",
+  "version": "13.98",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",
