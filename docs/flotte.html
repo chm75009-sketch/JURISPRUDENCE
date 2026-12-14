@@ -169,6 +169,16 @@
   .it-tr label{flex:1;min-width:0}
   .it-tr-x{flex:none;width:44px;height:44px;margin-top:17px;border-radius:10px;border:1px solid var(--filet);background:var(--surface);font-size:22px;line-height:1;color:#6b7280;cursor:pointer}
   .it-tr-add{width:100%}
+  .mots{margin-top:6px}
+  .mots-sugg{display:flex;flex-wrap:wrap;gap:6px}
+  .mots-sugg:empty{display:none}
+  .mot{min-height:36px;padding:6px 12px;border-radius:18px;border:1px solid #c9d3e2;background:#f4f7fb;color:#16233a;font:600 14px system-ui;cursor:pointer}
+  .mot.sugg{background:#16233a;color:#fff;border-color:#16233a}
+  details.mots-tous{margin-top:6px}
+  details.mots-tous>summary{display:inline-flex;align-items:center;min-height:36px;padding:4px 12px;border-radius:18px;border:1px solid #c9d3e2;background:#fff;font:600 14px system-ui;color:#16233a;cursor:pointer;list-style:none}
+  details.mots-tous>summary::-webkit-details-marker{display:none}
+  .mots-liste{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;max-height:220px;overflow-y:auto;padding:2px}
+  .corps.lecture .mots{display:none !important}
   .sec-act{margin:12px 0 0}
   .sec-act button{min-height:44px;border-radius:var(--r1);font:600 var(--t2) system-ui;width:auto;padding:0 16px}
   /* La date sur iPhone garde la largeur de son champ : sans cela, elle
