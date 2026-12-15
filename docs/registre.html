@@ -888,7 +888,9 @@ DURAND&#9;Sophie&#9;05/02/2026&#9;Comptable&#9;Niveau 4&#9;CDD"></textarea>
   }
   document.addEventListener("click", function (ev) {
     var a = ev.target.closest ? ev.target.closest("header.site a.retour") : null;
-    if (!a || !$("e-registre").hidden) return;
+    /* Depuis l'écran d'entrée (la question), le retour quitte la page pour
+       celle d'avant (15 décembre 2026) : il n'ouvre plus le registre. */
+    if (!a || !$("e-registre").hidden || !$("e-question").hidden) return;
     ev.preventDefault(); ev.stopPropagation();
     ouvrir("registre");
   }, true);
