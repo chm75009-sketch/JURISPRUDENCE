@@ -35,9 +35,11 @@
   function fnum(x) { var n = parseFloat(String(x == null ? "" : x).replace(/\s/g, "").replace(",", ".")); return isFinite(n) ? n : 0; }
   function euros(n) {
     var s = (Math.round(n * 100) / 100).toFixed(2).replace(".", ","); var p = s.split(",");
-    p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, " "); return p.join(",") + " €";
+    p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0"); return p.join(",") + "\u00a0€";
   }
-  function entier(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, " "); }
+  /* Un nombre ne se coupe jamais en fin de ligne (« 1 » puis « 100,00 € ») :
+     ses espaces sont insécables (15 décembre 2026). */
+  function entier(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0"); }
   function deux(n) { return ("0" + n).slice(-2); }
   function iso(d) { d = d || new Date(); return d.getFullYear() + "-" + deux(d.getMonth() + 1) + "-" + deux(d.getDate()); }
   function enFrancais(isoDate) {
@@ -260,12 +262,23 @@
   function estPlein(it) {
     return !!net(it && it.litres) || /^\s*(carburant|gasoil|gazole|essence|plein( de (carburant|gasoil|gazole|essence))?)\s*$/i.test(String((it && it.objet) || ""));
   }
+  /* UNE DÉPENSE DE CARBURANT N'EST PAS UN PLEIN (15 décembre 2026). Une
+     dépense notée au poste « Carburant » dans Coûts, avec un montant et sans
+     litres, devenait un plein de 0 L et faussait la consommation. Un plein se
+     mesure : il a des litres, ou du moins aucun montant. */
+  function estPleinMesure(it) {
+    if (!estPlein(it)) return false;
+    return fnum(it.litres) > 0 || !(coutIntervention(it) > 0);
+  }
+  /* Le contrôle technique n'est pas un entretien : il a son propre nom dans
+     l'historique et n'entre pas dans « Dernières interventions ». */
+  function estCT(it) { return !!it && (it.auto === "ct" || /^\s*contr[oô]le technique\s*$/i.test(String(it.objet || ""))); }
   function historique(vid) {
     var v = vehicule(vid); if (!v) return [];
     var H = [];
     (v.interventions || []).forEach(function (it) {
-      if (estPlein(it)) return;
-      H.push({ le: net(it.date), genre: "Entretien", texte: (natureDe(it) || "Intervention") + (net(it.piece) ? ", pièce posée : " + net(it.piece) : "") + (it.par ? ", par " + it.par : ""),
+      if (estPlein(it) && !(coutIntervention(it) > 0)) return;
+      H.push({ le: net(it.date), genre: estCT(it) ? "Contrôle technique" : (estPlein(it) ? "Carburant" : "Entretien"), texte: (natureDe(it) || "Intervention") + (net(it.piece) ? ", pièce posée : " + net(it.piece) : "") + (it.par ? ", par " + it.par : ""),
         km: it.km, cout: coutIntervention(it) });
     });
     listeOrdres().forEach(function (o) {
@@ -357,7 +370,7 @@
   function historiqueHtml(vid) {
     var H = ordonner(historique(vid));
     var E = H.filter(function (h) { return h.entretien; }), M = H.filter(function (h) { return !h.entretien; });
-    var total = E.reduce(function (t, h) { return t + (h.genre === "Entretien" && h.cout ? h.cout : 0); }, 0);
+    var total = E.reduce(function (t, h) { return t + ((h.genre === "Entretien" || h.genre === "Contrôle technique" || h.genre === "Carburant") && h.cout ? h.cout : 0); }, 0);
     return '<div class="pc-hz">' + (H.length ? champRecherche() : "") + (H.length > 1 ? '<div class="pc-ordre-l">' + boutonOrdre() + "</div>" : "") +
       '<h3 class="pc-hs">Entretiens et interventions <span>(' + E.length + ")</span></h3>" +
       (E.length ? '<div class="pc-hist">' + E.map(function (h) { return ligneHist(h, false); }).join("") + "</div>" +
@@ -622,7 +635,7 @@
     inspections: listeInspections, inspection: function (id) { return inspections()[id] || null; },
     garderInspection: garderInspection, defautsOuverts: defautsOuverts,
     coutIntervention: coutIntervention, coutParKm: coutParKm,
-    lienFiche: lienFiche, estPlein: estPlein, natureDe: natureDe, correspond: correspond, historique: historique, historiqueHtml: historiqueHtml, historiqueEntretiens: historiqueEntretiens, ligneHist: ligneHist,
+    lienFiche: lienFiche, estPlein: estPlein, estPleinMesure: estPleinMesure, estCT: estCT, natureDe: natureDe, correspond: correspond, historique: historique, historiqueHtml: historiqueHtml, historiqueEntretiens: historiqueEntretiens, ligneHist: ligneHist,
     ordreRecent: ordreRecent, boutonOrdre: boutonOrdre, nav: nav, style: style,
   };
 })(window, document);

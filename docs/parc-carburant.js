@@ -27,17 +27,35 @@
 
   var SAUT_MAX = 5000;     /* au-delà, un écart de compteur est une erreur de saisie */
   var MIN_REF = 3;         /* consommations nécessaires pour fixer la référence  */
-  var ouverts = {};
-  var pleinsOuverts = {};  /* les pleins dont le détail est ouvert              */        /* les camions dépliés, par identifiant                */
-  var recherche = "";
+  /* Ce qui est ouvert et ce qui est tapé se garde pour la séance : le retour
+     depuis la fiche d'un camion retrouve l'écran tel qu'on l'a laissé
+     (15 décembre 2026). */
+  function lireS(k, d) { try { var x = JSON.parse(window.sessionStorage.getItem(k) || "null"); return x == null ? d : x; } catch (e) { return d; } }
+  function garderS(k, v) { try { window.sessionStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+  var ouverts = lireS("cb-ouverts", {});           /* les camions dépliés, par identifiant */
+  var pleinsOuverts = lireS("cb-pleins", {});      /* les pleins dont le détail est ouvert */
+  var recherche = lireS("cb-q", "");
   /* L'onglet ouvert : la fiche à remplir d'abord ; l'historique si on y était
      (le retour depuis la fiche d'un camion ramène au même onglet). */
   var vue = "noter";
   try { if (window.sessionStorage.getItem("cb-vue") === "histo") vue = "histo"; } catch (e) {}
-  try { if (new URLSearchParams(location.search).get("camion")) vue = "noter"; } catch (e) {}
+  /* Venu de la fiche d'un camion (?camion=) : la fiche à remplir, une fois.
+     L'adresse est ensuite nettoyée, pour que le retour depuis l'historique ne
+     retombe pas sur la fiche à remplir. */
+  try {
+    if (new URLSearchParams(location.search).get("camion") && !window.history.state) vue = "noter";
+  } catch (e) {}
+  function km(n) { return P.entier(n) + "\u00a0km"; }
+  /* Le kilométrage se tape comme on veut : « 104 900 », « 104.900 »,
+     « 104,900 » ou « 104900 km » disent tous 104 900 km (15 décembre 2026 :
+     « 104.900 » était lu 104,9 km). */
+  function kmLu(x) {
+    var t = String(x == null ? "" : x).replace(/[\s\u00a0]/g, "").replace(/km$/i, "");
+    if (/^\d{1,3}([.,]\d{3})+$/.test(t)) t = t.replace(/[.,]/g, "");
+    return fnum(t);
+  }
 
   function deci(n, k) { return n.toFixed(k == null ? 1 : k).replace(".", ","); }
-  function km(n) { return P.entier(n) + " km"; }
 
   /* Les chauffeurs, par identifiant, avec leur nom. */
   function chauffeurs() {
@@ -69,37 +87,50 @@
      consommation et l'écart de chacun. */
   function analyse(v) {
     var pleins = (v.interventions || []).map(function (it, idx) { return { it: it, idx: idx }; })
-      .filter(function (o) { return P.estPlein(o.it); })
+      .filter(function (o) { return P.estPleinMesure ? P.estPleinMesure(o.it) : P.estPlein(o.it); })
       .sort(function (a, b) {
         var x = net(a.it.date), y = net(b.it.date);
         if (x !== y) return x < y ? -1 : 1;
-        return fnum(a.it.km) - fnum(b.it.km);
+        var dk = kmLu(a.it.km) - kmLu(b.it.km);
+        if (dk) return dk;
+        var hx = net(a.it.heure), hy = net(b.it.heure);
+        return hx < hy ? -1 : (hx > hy ? 1 : 0);
       });
-    var dernierBon = null, report = 0, L = [];
+    /* UN SAUT DE COMPTEUR NE BLOQUE PLUS LA SUITE (15 décembre 2026). Un plein
+       à plus de 5 000 km du précédent reste « à vérifier », mais si le plein
+       suivant lui fait suite normalement, le calcul repart de lui : un camion
+       revenu d'un long trajet sans plein noté n'a plus tous ses pleins
+       suivants bloqués. Un plein sans litres notés sert de point de départ,
+       sans consommation. */
+    var dernierBon = null, dernierAn = null, report = 0, L = [];
     pleins.forEach(function (o) {
-      var it = o.it, k = fnum(it.km), l = fnum(it.litres);
+      var it = o.it, k = kmLu(it.km), l = fnum(it.litres);
       var r = { idx: o.idx, date: net(it.date), heure: net(it.heure), km: k, litres: l, chauffeur: net(it.chauffeur), conso: null, anomalie: "" };
       if (!k) r.anomalie = "kilométrage manquant";
       else if (dernierBon) {
         var d = k - dernierBon.km;
-        if (d <= 0) r.anomalie = "le compteur recule (" + km(dernierBon.km) + " au plein précédent)";
-        else if (d > SAUT_MAX) r.anomalie = "saut de " + km(d) + " depuis le plein précédent";
-        else { r.dist = d; r.conso = (report + l) / d * 100; r.reporte = report; }
+        var dA = dernierAn && dernierAn.km ? k - dernierAn.km : 0;
+        if (d > 0 && d <= SAUT_MAX) { r.dist = d; r.conso = (report + l) / d * 100; r.reporte = report; }
+        else if (dA > 0 && dA <= SAUT_MAX) { r.dist = dA; r.conso = l / dA * 100; r.reporte = 0; }
+        else if (d <= 0) r.anomalie = "le compteur recule (" + km(dernierBon.km) + " au plein précédent)";
+        else r.anomalie = "saut de " + km(d) + " depuis le plein précédent";
       }
-      if (r.anomalie) { if (dernierBon) report += l; }
-      else { dernierBon = r; if (r.conso != null) report = 0; }
+      if (!r.anomalie && !l) { r.conso = null; r.dist = null; r.sansLitres = true; }
+      if (r.anomalie) { if (dernierBon) report += l; dernierAn = r; }
+      else { dernierBon = r; dernierAn = null; report = 0; }
       L.push(r);
     });
     var C = L.filter(function (r) { return r.conso != null; }).map(function (r) { return r.conso; });
     var ref = C.length >= MIN_REF ? mediane(C) : null;
-    var etat = "", anomalies = 0, dernier = null;
+    var etat = "", anomalies = 0, dernier = null, dernierCalc = null;
     L.forEach(function (r) {
       if (r.anomalie) { anomalies++; return; }
+      if (r.conso != null) dernierCalc = r;
       if (r.conso != null && ref) { r.ecart = r.conso / ref - 1; r.etat = etatEcart(r.ecart); dernier = r; }
     });
     if (dernier) etat = dernier.etat;
     var litres = L.reduce(function (t, r) { return t + r.litres; }, 0);
-    return { v: v, pleins: L, ref: ref, etat: etat, anomalies: anomalies, dernier: dernier, litres: litres,
+    return { v: v, pleins: L, ref: ref, etat: etat, anomalies: anomalies, dernier: dernier, dernierCalc: dernierCalc, litres: litres,
       pire: L.reduce(function (e, r) { return pire(e, r.etat || ""); }, "") };
   }
 
@@ -110,19 +141,19 @@
   /* En tapant la plaque, les pleins du camion s'ouvrent d'eux-mêmes : date,
      kilométrage, litres (14 décembre 2026, demande du chef de parc). */
   function ligneVehicule(A, C, deplie) {
-    var v = A.v, d = A.dernier, attitre = nomDe(net(v.conducteur), C);
+    var v = A.v, d = A.dernier || A.dernierCalc, attitre = nomDe(net(v.conducteur), C);
     var ouvert = deplie ? ouverts[v.id] !== false : !!ouverts[v.id];
     var sous = [];
-    if (A.ref) sous.push("habituellement " + deci(A.ref) + " L aux 100 km");
+    if (A.ref) sous.push("habituellement " + deci(A.ref) + "\u00a0L aux 100\u00a0km");
     else sous.push(A.pleins.length < 2 ? "un seul plein" : "référence après " + MIN_REF + " consommations");
     if (attitre) sous.push(attitre);
     var droite = d && d.conso != null
-      ? '<span class="cb-v ' + (d.etat || "") + '">' + deci(d.conso) + " L aux 100 km</span>" +
-        '<span class="cb-d">' + (d.ecart != null ? (d.ecart >= 0 ? "+" : "") + Math.round(d.ecart * 100) + " %" : "") + "</span>"
+      ? '<span class="cb-v ' + (d.etat || "") + '">' + deci(d.conso) + "\u00a0L aux 100\u00a0km</span>" +
+        '<span class="cb-d">' + (d.ecart != null ? (d.ecart >= 0 ? "+" : "") + Math.round(d.ecart * 100) + "\u00a0%" : "") + "</span>"
       : '<span class="cb-d">pas encore de calcul</span>';
     return '<button type="button" class="cb-l' + (A.etat === "tres" ? " clignote" : "") + '" data-cb="' + ech(v.id) + '"' + (deplie ? ' data-cb-auto="1"' : "") + ' aria-expanded="' + (ouvert ? "true" : "false") + '">' +
       pastille(A.etat) + '<span class="cb-q"><b>' + ech(P.immat(v)) + "</b><span>" + ech(sous.join(" · ")) +
-      (A.anomalies ? ' · <em class="cb-an">' + A.anomalies + " kilométrage" + (A.anomalies > 1 ? "s" : "") + " à vérifier</em>" : "") +
+      (A.anomalies ? ' · <em class="cb-an">' + A.anomalies + "\u00a0kilométrage" + (A.anomalies > 1 ? "s" : "") + " à vérifier</em>" : "") +
       '</span></span><span class="cb-r">' + droite + "</span></button>" +
       (ouvert ? detail(A, C) : "");
   }
@@ -143,7 +174,7 @@
       var droite = r.anomalie ? '<span class="cb-an">à vérifier</span>'
         : (r.conso != null ? '<span class="cb-v ' + (r.etat || "") + '">' + deci(r.conso) + " L aux 100 km</span>" +
           (r.ecart != null ? '<span class="cb-d">' + (r.ecart >= 0 ? "+" : "") + Math.round(r.ecart * 100) + " % de l'habitude</span>" : "")
-          : '<span class="cb-d">premier plein</span>');
+          : '<span class="cb-d">' + (r.sansLitres ? "litres non notés" : "premier plein") + "</span>");
       var lignes = [
         ["Date", (r.date ? P.enFrancais(r.date) : "sans date") + (r.heure ? ", à " + r.heure.replace(":", " h ") : "")],
         ["Kilométrage au compteur", r.km ? km(r.km) : "non noté"],
@@ -151,6 +182,7 @@
         ["Chauffeur", ch || "non noté"]
       ];
       if (r.anomalie) lignes.push(["À vérifier", r.anomalie]);
+      else if (r.sansLitres) lignes.push(["Consommation", "litres non notés : ce plein sert de point de départ au suivant"]);
       else if (r.conso != null) {
         lignes.push(["Depuis le plein précédent", P.entier(r.dist) + " km parcourus"]);
         lignes.push(["Consommation", deci(r.conso) + " L aux 100 km, soit " + deci(r.conso / 100, 2) + " L par km" +
@@ -158,14 +190,14 @@
         if (A.ref) lignes.push(["Habitude du camion", deci(A.ref) + " L aux 100 km" + (r.ecart != null ? ", ce plein : " + (r.ecart >= 0 ? "+" : "") + Math.round(r.ecart * 100) + " %" : "")]);
       } else lignes.push(["Consommation", "premier plein : elle se calcule à partir du suivant"]);
       return '<button type="button" class="cb-p' + (r.etat === "tres" ? " clignote" : "") + '" data-cbp="' + ech(cle) + '" aria-expanded="' + ouvert + '">' + pastille(r.anomalie ? "orange" : r.etat) +
-        '<span class="cb-q"><b>' + ech(r.date ? P.enFrancais(r.date) : "sans date") + (r.heure ? ", " + ech(r.heure.replace(":", " h ")) : "") + "</b><span>" + ech(bas.join(" · ")) +
+        '<span class="cb-q"><b>' + ech(r.date ? P.enFrancais(r.date) : "sans date") + (r.heure ? ", " + ech(r.heure.replace(":", "\u00a0h\u00a0")) : "") + "</b><span>" + ech(bas.join(" · ")) +
         '</span></span><span class="cb-r">' + droite + "</span></button>" +
         (ouvert ? '<dl class="cb-pd">' + lignes.map(function (x) { return "<dt>" + ech(x[0]) + "</dt><dd>" + ech(x[1]) + "</dd>"; }).join("") + "</dl>" : "");
     }).join("");
     return '<div class="cb-det">' + (A.pleins.length > 1 && P.boutonOrdre ? '<div class="pc-ordre-l">' + P.boutonOrdre() + "</div>" : "") +
       corps + '<p class="cb-tot">' + A.pleins.length + " plein" + (A.pleins.length > 1 ? "s" : "") + ", " +
       P.entier(A.litres) + " litres au total" + (A.ref ? ", consommation habituelle " + deci(A.ref) + " L/100 km" : "") + ".</p>" +
-      '<a class="cb-fiche" href="flotte.html?immat=' + encodeURIComponent(net(A.v.immat)) + '">Ouvrir la fiche du camion</a></div>';
+      '<a class="cb-fiche" href="' + ech(P.lienFiche ? P.lienFiche(A.v.immat, "infos") : "flotte.html?immat=" + encodeURIComponent(net(A.v.immat))) + '">Ouvrir la fiche du camion</a></div>';
   }
 
   /* Par chauffeur : l'écart moyen des pleins qu'il a faits. Un plein sans
@@ -210,11 +242,16 @@
       '<label><span>Chauffeur</span><select id="p-ch"><option value="">- à préciser -</option>' +
       C.map(function (s) { return '<option value="' + ech(s.id) + '">' + ech(s.nom) + "</option>"; }).join("") + "</select></label>" +
       '<label><span>Date</span><input id="p-date" type="date" value="' + P.iso() + '"></label>' +
+      /* L'heure du plein se tape (15 décembre 2026) : elle était celle de la
+         saisie, fausse pour un plein noté après coup. */
+      '<label><span>Heure du plein</span><input id="p-heure" type="time" value="' + maintenant() + '"></label>' +
       '<label><span>Kilométrage au compteur</span><input id="p-km" type="text" inputmode="numeric"></label>' +
       '<label><span>Litres</span><input id="p-l" type="text" inputmode="decimal"></label></div>' +
       '<p class="cb-der" id="p-der" hidden></p>' +
       '<button type="button" id="p-ok" class="cb-ok">Enregistrer le plein</button><p class="cb-dit" id="p-dit"></p></div>';
   }
+
+  function maintenant() { var mt = new Date(); return String(mt.getHours()).padStart(2, "0") + ":" + String(mt.getMinutes()).padStart(2, "0"); }
 
   function brancherFormulaire() {
     if (!$("p-ok")) return;
@@ -235,8 +272,13 @@
     /* Venu de la fiche d'un camion : ce camion est déjà choisi. */
     var vu = null; try { vu = new URLSearchParams(location.search).get("camion"); } catch (e) {}
     if (vu && P.vehicule(vu)) { $("p-veh").value = vu; $("p-veh").dispatchEvent(new Event("change")); }
+    /* Une autre date que celle du jour : l'heure n'est plus celle de
+       maintenant, elle se tape ou reste vide. */
+    $("p-date").addEventListener("change", function () {
+      if (this.value !== P.iso()) $("p-heure").value = ""; else if (!$("p-heure").value) $("p-heure").value = maintenant();
+    });
     $("p-ok").addEventListener("click", function () {
-      var vid = $("p-veh").value, k = net($("p-km").value).replace(/\s/g, ""), l = net($("p-l").value).replace(".", ","), dit = $("p-dit");
+      var vid = $("p-veh").value, k = String(kmLu($("p-km").value) || ""), l = net($("p-l").value).replace(".", ","), dit = $("p-dit");
       dit.className = "cb-dit";
       var plaque = net($("p-neuf").value).toUpperCase().replace(/\s+/g, "-");
       if (!vid || (vid === "__neuf" && !plaque) || !(fnum(k) > 0) || !(fnum(l) > 0)) {
@@ -258,21 +300,22 @@
       }
       L.forEach(function (v) {
         if (String(v.id) !== String(vid)) return;
-        var mt = new Date(), heure = String(mt.getHours()).padStart(2, "0") + ":" + String(mt.getMinutes()).padStart(2, "0");
+        var heure = net($("p-heure") ? $("p-heure").value : "");
         v.interventions = (v.interventions || []).concat([{ date: date, heure: heure, km: k, objet: "Carburant", litres: l, chauffeur: ch }]);
         if (fnum(k) > fnum(v.km)) { v.km = k; v.kmLe = date; }
       });
       P.garder("flotte-vehicules", L);
       var v0 = P.vehicule(vid);
       P.noter("Plein ajouté", P.immat(v0) + " : " + l + " L à " + P.entier(fnum(k)) + " km" + (ch ? ", " + nomDe(ch) : ""), vid);
-      ouverts[vid] = true;
+      ouverts[vid] = true; garderS("cb-ouverts", ouverts);
       /* La fiche reste à l'écran, vidée des kilomètres et des litres, prête
          pour le plein suivant. */
       $("p-km").value = ""; $("p-l").value = "";
+      if ($("p-date").value === P.iso()) $("p-heure").value = maintenant();
       dit.className = "cb-dit cb-bien";
       /* Ce qu'il a consommé depuis le plein précédent, tout de suite. */
       var A0 = analyse(v0), r0 = null;
-      A0.pleins.forEach(function (r) { if (r.date === date && r.km === fnum(k)) r0 = r; });
+      A0.pleins.forEach(function (r) { if (r.date === date && r.km === kmLu(k)) r0 = r; });
       dit.textContent = "Plein enregistré : " + P.immat(v0) + ", " + l + " L à " + P.entier(fnum(k)) + " km, le " + P.enFrancais(date) + "." +
         (r0 && r0.conso != null ? " Depuis le plein précédent : " + P.entier(r0.dist) + " km parcourus, " + deci(r0.conso) + " L aux 100 km." :
           (r0 && r0.anomalie ? " Kilométrage à vérifier : " + r0.anomalie + "." : " Premier plein de ce camion : la consommation se calculera au suivant."));
@@ -306,10 +349,10 @@
       nAn = T.filter(function (A) { return A.anomalies; }).length;
     var alerte = "";
     if (nTres || nRouge || nOr) alerte = '<div class="cb-alerte ' + (nTres ? "tres clignote" : (nRouge ? "rouge" : "orange")) + '"><b>Surconsommation</b><span>' +
-      [nTres ? nTres + " camion" + (nTres > 1 ? "s" : "") + " à plus de 20 %" : "", nRouge ? nRouge + " à plus de 15 %" : "", nOr ? nOr + " à plus de 10 %" : ""]
+      [nTres ? nTres + "\u00a0camion" + (nTres > 1 ? "s" : "") + " à plus de 20\u00a0%" : "", nRouge ? nRouge + "\u00a0camion" + (nRouge > 1 ? "s" : "") + " à plus de 15\u00a0%" : "", nOr ? nOr + "\u00a0camion" + (nOr > 1 ? "s" : "") + " à plus de 10\u00a0%" : ""]
         .filter(Boolean).join(", ") + ", au dernier plein, par rapport à " + ((nTres + nRouge + nOr) > 1 ? "leur" : "sa") + " consommation habituelle.</span></div>";
     else if (T.length) alerte = '<div class="cb-alerte vert"><b>Aucune surconsommation</b><span>au dernier plein de chaque camion.</span></div>';
-    if (nAn) alerte += '<div class="cb-alerte orange"><b>' + nAn + " camion" + (nAn > 1 ? "s" : "") + '</b><span>avec un kilométrage de plein à vérifier.</span></div>';
+    if (nAn) alerte += '<div class="cb-alerte orange"><b>' + nAn + "\u00a0camion" + (nAn > 1 ? "s" : "") + '</b><span>avec un kilométrage de plein à vérifier.</span></div>';
 
     /* DEUX ONGLETS : LA FICHE À REMPLIR, PUIS L'HISTORIQUE (14 décembre 2026).
        Demande de T.E.C : « quand j'ouvre Carburant, j'ai tout l'historique ;
@@ -332,14 +375,19 @@
         '<div id="cb-res"></div></div>';
       brancherFormulaire();
       $("cb-q").addEventListener("input", function () {
-        recherche = this.value;
+        recherche = this.value; garderS("cb-q", recherche);
         Object.keys(ouverts).forEach(function (k) { if (ouverts[k] === false) delete ouverts[k]; });
+        garderS("cb-ouverts", ouverts);
         rendre();
       });
       Array.prototype.forEach.call($("cb").querySelectorAll("[data-vue]"), function (b) {
         b.addEventListener("click", function () {
           vue = b.getAttribute("data-vue");
           try { window.sessionStorage.setItem("cb-vue", vue); } catch (e) {}
+          /* L'onglet choisi s'inscrit dans l'adresse de la page : le retour
+             depuis une fiche ouverte de l'historique revient sur l'historique,
+             pas sur la fiche à remplir. */
+          try { window.history.replaceState({ vue: vue }, "", location.pathname); } catch (e) {}
           rendre(); window.scrollTo(0, 0);
         });
       });
@@ -353,17 +401,19 @@
     $("cb-res").innerHTML = '<h2 class="cb-h">Par camion</h2>' +
       (vis.length ? '<div class="cb-liste">' + vis.map(function (A) { return ligneVehicule(A, C, q && vis.length <= 3); }).join("") + "</div>"
         : '<p class="cb-rien">' + (T.length ? "Aucun camion ne correspond à la recherche." : "Aucun plein enregistré pour l'instant.") + "</p>") +
-      parChauffeur(T, C) +
+      /* La recherche vaut aussi pour la liste par chauffeur : un camion
+         cherché ne montre que les chauffeurs de ses pleins. */
+      parChauffeur(q ? vis : T, C) +
       '<p class="cb-aide">Orange : plus de 10 % au-dessus de la consommation habituelle du camion. Rouge : plus de 15 %. Rouge clignotant : plus de 20 %. La consommation habituelle est la médiane des consommations du camion, à partir de ' + MIN_REF + " pleins calculés.</p>";
   }
 
   document.addEventListener("click", function (ev) {
     var bp = ev.target.closest ? ev.target.closest("[data-cbp]") : null;
-    if (bp) { var kp = bp.getAttribute("data-cbp"); pleinsOuverts[kp] = !pleinsOuverts[kp]; rendre(); return; }
+    if (bp) { var kp = bp.getAttribute("data-cbp"); pleinsOuverts[kp] = !pleinsOuverts[kp]; garderS("cb-pleins", pleinsOuverts); rendre(); return; }
     var b = ev.target.closest ? ev.target.closest("[data-cb]") : null; if (!b) return;
     var id = b.getAttribute("data-cb");
     var etait = b.getAttribute("aria-expanded") === "true";
-    ouverts[id] = !etait; rendre();
+    ouverts[id] = !etait; garderS("cb-ouverts", ouverts); rendre();
   });
   document.addEventListener("parc-ordre", rendre);
   /* Un partage reçu d'un autre appareil redessine la page. */

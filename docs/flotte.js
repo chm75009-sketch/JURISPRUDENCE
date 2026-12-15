@@ -948,8 +948,8 @@
     return L.map(function (e) {
       var texte;
       if (e.km) {
-        texte = e.reste < 0 ? "<b>Révision</b> dépassée de " + (-e.reste) + " km"
-          : "<b>Révision</b> dans " + e.reste + " km";
+        texte = e.reste < 0 ? "<b>Révision</b> dépassée de " + milliers(-e.reste) + "\u00a0km"
+          : "<b>Révision</b> dans " + milliers(e.reste) + "\u00a0km";
       } else if (e.points) {
         texte = "<b>Points</b> " + e.valeur;
       } else {
@@ -1353,7 +1353,7 @@
     });
   }
   function litresNb(it) { var n = parseFloat(String(net(it.litres)).replace(/\s/g, "").replace(",", ".")); return isFinite(n) ? n : 0; }
-  function milliers(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " "); }
+  function milliers(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0"); }
   function pleinsHtml(v) {
     var P = pleinsDe(v);
     var total = P.reduce(function (s, it) { return s + litresNb(it); }, 0);
@@ -1711,6 +1711,13 @@
       '<div class="vpan">' + pan + "</div></div>";
   }
 
+  /* Un camion a-t-il au moins une échéance dans cet état ? Les jours ne se
+     disent que des échéances datées ; la révision au kilomètre ne compte que
+     dépassée. */
+  function aEtat(v, k) {
+    return echeancesVehicule(v).some(function (e) { return e.etat === k && (!e.km || k === "passe"); });
+  }
+  function sansDate(v) { return !echeancesVehicule(v).some(function (e) { return !e.km; }); }
   function prochaineEch(v) {
     var J = echeancesVehicule(v).map(function (e) { return e.jours; })
       .filter(function (j) { return j != null; });
@@ -1726,10 +1733,10 @@
         if (fEtat === "complet" && m) return false;
         if (fEtat === "incomplet" && !m) return false;
         if (fEtat === "proche" && !(p === "rouge" || p === "ambre")) return false;
-        if (fEtat === "depasse" && p !== "passe") return false;
-        if (fEtat === "rouge10" && p !== "rouge") return false;
-        if (fEtat === "ambre15" && p !== "ambre") return false;
-        if (fEtat === "sansdate" && echeancesVehicule(v).length) return false;
+        if (fEtat === "depasse" && !aEtat(v, "passe")) return false;
+        if (fEtat === "rouge10" && !aEtat(v, "rouge")) return false;
+        if (fEtat === "ambre15" && !aEtat(v, "ambre")) return false;
+        if (fEtat === "sansdate" && !sansDate(v)) return false;
         if (fEtat === "sanskm" && net(v.km)) return false;
         if (fEtat === "libre" && (estRemorque(v) || net(v.conducteur))) return false;
         if (fEtat === "affecte" && !net(v.conducteur)) return false;
@@ -1784,17 +1791,22 @@
       hote.innerHTML = '<p class="rien">Aucun véhicule ne correspond. Changez la recherche ou les filtres.</p>';
       return;
     }
-    var rappel = tabParDefaut === "entretien"
+    /* Un filtre posé par une pastille se dit en tête de la liste, avec de quoi
+       revenir à tout le parc sans remonter (15 décembre 2026). */
+    var LIB_FE = { depasse: "en retard", rouge10: "dans les 10 jours", ambre15: "dans les 15 jours", sansdate: "sans date" };
+    var bandeau = LIB_FE[fEtat] ? '<p class="filtre-pose"><span>' + L.length + "\u00a0camion" + (L.length > 1 ? "s" : "") + " " + LIB_FE[fEtat] +
+      '</span><button type="button" class="second" data-fe-tout="1">Voir tous les camions</button></p>' : "";
+    var rappel = bandeau + (tabParDefaut === "entretien"
       ? '<p class="rappel-faire">Choisissez le camion concerné : sa fiche s\'ouvre sur l\'onglet Entretien, prête pour une intervention.</p>'
       : (tabParDefaut === "bord"
         ? '<p class="rappel-faire">Choisissez le camion à contrôler : sa fiche s\'ouvre sur l\'onglet À bord, la liste des papiers à cocher.</p>'
-        : "");
+        : ""));
     hote.innerHTML = rappel + L.map(function (v) {
       var E = echeancesVehicule(v), p = pire(E);
       var genre = "";
       genre = GENRE_LIB[v.genre] || "";
       var cum = cumulVehicule(v);
-      var sous = [genre, v.marque, v.km ? v.km + " km" : "", cum ? "entretien " + euros(cum) : ""]
+      var sous = [genre, v.marque, v.km ? milliers(String(v.km).replace(/\s/g, "")) + "\u00a0km" : "", cum ? "entretien " + euros(cum) : ""]
         .filter(Boolean).join(" · ");
       var est = !!ouvert["v" + v.id];
       return '<div class="carte-v' + (p === "passe" ? " urgent" : "") + (est ? " ouverte" : "") +
@@ -3014,9 +3026,14 @@
   function rendreCompte() {
     var veh = SUR_VEHICULES;
     var n = { passe: 0, rouge: 0, ambre: 0 };
+    /* LES PASTILLES COMPTENT DES CAMIONS (15 décembre 2026). Elles comptaient
+       des échéances, et la liste ouverte en montrait moins : « 3 dans les
+       15 jours » pour 2 camions. Chaque pastille compte maintenant les camions
+       que son toucher affiche ; la révision au kilomètre ne compte que
+       dépassée, elle n'a pas de jours. */
     if (veh) {
       vehicules().forEach(function (v) {
-        echeancesVehicule(v).forEach(function (e) { if (n[e.etat] !== undefined) n[e.etat]++; });
+        ["passe", "rouge", "ambre"].forEach(function (k) { if (aEtat(v, k)) n[k]++; });
       });
     } else {
       salaries().forEach(function (s) {
@@ -3031,16 +3048,20 @@
       return veh ? '<button type="button" class="c ' + cl + (fEtat === k ? " choisie" : "") + '" data-fe="' + k + '" aria-pressed="' + (fEtat === k) + '">' + txt + "</button>"
         : '<span class="c ' + cl + '">' + txt + "</span>";
     };
-    if (n.passe) h += pas("depasse", "rouge", n.passe + " dépassée" + (n.passe > 1 ? "s" : ""));
-    if (n.rouge) h += pas("rouge10", "rouge", n.rouge + " dans les 10 jours");
-    if (n.ambre) h += pas("ambre15", "ambre", n.ambre + " dans les 15 jours");
+    var cam = function (x) { return veh ? x + "\u00a0camion" + (x > 1 ? "s" : "") : String(x); };
+    if (n.passe) h += pas("depasse", "rouge", veh ? cam(n.passe) + " en retard" : n.passe + " dépassée" + (n.passe > 1 ? "s" : ""));
+    if (n.rouge) h += pas("rouge10", "rouge", cam(n.rouge) + " dans les 10\u00a0jours");
+    if (n.ambre) h += pas("ambre15", "ambre", cam(n.ambre) + " dans les 15\u00a0jours");
     /* « Aucune échéance proche » ne se dit que de ce qui a une date.
        Mesuré le 26 septembre 2026 : quatre-vingt-sept véhicules sans aucune
        date affichaient cette pastille verte, qui rassurait à tort. */
-    var sansVeh = vehicules().filter(function (v) { return !echeancesVehicule(v).length; }).length;
+    /* « Sans date » : aucune échéance datée. La révision au palier de
+       kilomètres, qui existe pour tout camion qui a un kilométrage, n'en
+       tient pas lieu (15 décembre 2026 : la pastille ne s'affichait jamais). */
+    var sansVeh = vehicules().filter(sansDate).length;
     var sansCond = salaries().filter(function (x) {
       return !x.sor && CONDUIT.test(x.emp) && !echeancesConducteur(fiche(x.id)).length; }).length;
-    if (veh && sansVeh) h += pas("sansdate", "rouge", sansVeh + " véhicule" + (sansVeh > 1 ? "s" : "") + " sans date");
+    if (veh && sansVeh) h += pas("sansdate", "rouge", sansVeh + "\u00a0véhicule" + (sansVeh > 1 ? "s" : "") + " sans date");
     if (!veh && sansCond) h += '<span class="c rouge">' + sansCond + " conducteur" + (sansCond > 1 ? "s" : "") + " sans date</span>";
     if (!h) h = '<span class="c vert">Aucune échéance proche</span>';
     if (veh) {
@@ -3067,9 +3088,34 @@
           (peut ? '<button type="button" class="second" data-remettre="' + i + '">Remettre</button>' : "") + "</div>";
       }).join("");
   }
+  /* LE RETOUR RETROUVE LA FICHE OUVERTE (15 décembre 2026). « Noter un
+     plein » depuis une fiche, puis Retour : la page revenait refermée. Les
+     fiches ouvertes, leur onglet et les filtres s'inscrivent dans l'état de
+     la page (history.state), que le retour rend tel quel ; l'adresse ne
+     change pas. */
+  function retenirEtat() {
+    try {
+      var o = {}, t = {};
+      Object.keys(ouvert).forEach(function (k) { if (k.charAt(0) === "v" && ouvert[k]) o[k] = true; });
+      Object.keys(vtabActif).forEach(function (k) { if (o["v" + k]) t[k] = vtabActif[k]; });
+      var st = (window.history.state && typeof window.history.state === "object") ? window.history.state : {};
+      var n = {}; Object.keys(st).forEach(function (k) { n[k] = st[k]; });
+      n.flotte = { o: o, t: t, e: fEtat, q: fRecherche, g: fGenre, y: n.flotte ? n.flotte.y : 0 };
+      window.history.replaceState(n, "", location.href);
+    } catch (e) {}
+  }
+  function retenirDefilement() {
+    try {
+      var st = window.history.state; if (!st || !st.flotte) return;
+      var n = {}; Object.keys(st).forEach(function (k) { n[k] = st[k]; });
+      n.flotte = JSON.parse(JSON.stringify(st.flotte)); n.flotte.y = window.scrollY || 0;
+      window.history.replaceState(n, "", location.href);
+    } catch (e) {}
+  }
   function rendre() {
     if (EMBARQUE) { rendreEmbarque(); return; }
     if (!$("compte")) return;
+    try { window.setTimeout(retenirEtat, 0); } catch (e) {}
     rendreRetires();
     rendreCompte();
     rendreJauge();
@@ -4000,13 +4046,37 @@
     document.addEventListener("parc-ordre", function () { try { rendre(); } catch (e) {} });
     var bg = $("f-genre"); if (bg) bg.addEventListener("change", function () { fGenre = this.value; rendreVehicules(); });
     var be = $("f-etat"); if (be) be.addEventListener("change", function () { fEtat = this.value; rendreVehicules(); try { rendreCompte(); } catch (e) {} });
+    /* Revenu par Retour : l'écran tel qu'on l'a laissé. */
+    var rendu = null;
+    try { rendu = window.history.state && window.history.state.flotte; } catch (e) { rendu = null; }
+    if (rendu) {
+      Object.keys(rendu.o || {}).forEach(function (k) { ouvert[k] = true; });
+      Object.keys(rendu.t || {}).forEach(function (k) { vtabActif[k] = rendu.t[k]; });
+      fEtat = rendu.e || ""; if ($("f-etat")) $("f-etat").value = fEtat;
+      fRecherche = rendu.q || ""; if ($("f-rech")) $("f-rech").value = fRecherche;
+      fGenre = rendu.g || ""; if ($("f-genre")) $("f-genre").value = fGenre;
+      viserImmat = "";
+    }
+    window.addEventListener("pagehide", retenirDefilement);
+    document.addEventListener("visibilitychange", function () { if (document.visibilityState === "hidden") retenirDefilement(); });
+    document.addEventListener("click", function (ev) {
+      var a = ev.target && ev.target.closest ? ev.target.closest("a[href]") : null;
+      if (a) retenirDefilement();
+    }, true);
     var bc = $("compte"); if (bc) bc.addEventListener("click", function (ev) {
       var b = ev.target.closest ? ev.target.closest("[data-fe]") : null; if (!b) return;
       var k = b.getAttribute("data-fe");
       fEtat = fEtat === k ? "" : k;
       if ($("f-etat")) $("f-etat").value = fEtat;
       rendreVehicules(); try { rendreCompte(); } catch (e) {}
+      retenirEtat();
       var l = $("vehicules"); if (l && l.scrollIntoView) l.scrollIntoView({ block: "start", behavior: "smooth" });
+    });
+    var bv = $("vehicules"); if (bv) bv.addEventListener("click", function (ev) {
+      var b = ev.target.closest ? ev.target.closest("[data-fe-tout]") : null; if (!b) return;
+      fEtat = ""; if ($("f-etat")) $("f-etat").value = "";
+      rendreVehicules(); try { rendreCompte(); } catch (e) {}
+      retenirEtat();
     });
     var bt = $("f-tri"); if (bt) bt.addEventListener("change", function () { fTri = this.value; rendreVehicules(); });
     var br = $("f-reduire"); if (br) br.addEventListener("click", function () {
@@ -4015,6 +4085,10 @@
     });
 
     rendre();
+    if (rendu && rendu.y) {
+      try { window.history.scrollRestoration = "manual"; } catch (e) {}
+      window.setTimeout(function () { window.scrollTo(0, rendu.y); }, 30);
+    }
     /* VENU DE LA RECHERCHE « PAPIERS DU CHAUFFEUR » : la liste des
        conducteurs s'ouvre directement. */
     try {
