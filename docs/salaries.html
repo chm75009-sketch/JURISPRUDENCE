@@ -543,7 +543,10 @@
      (« Chadi (gérant) », « MCH », ou pour les plus anciennes l'accès). */
   function parQui(p) {
     var v = ficheDe(p.id).validee;
-    return v && v.par ? " par " + v.par : "";
+    /* Les validations faites avant le 16 décembre 2026 avec l'accès T.E.C
+       sont celles de Chadi (demande du même jour). Rien n'est réécrit dans
+       la fiche : seul l'affichage change. */
+    return v && v.par ? " par " + (v.par === "T.E.C" ? "Chadi (gérant)" : v.par) : "";
   }
   var ETATS = [["v", "Fiches validées"], ["a", "Fiches à valider"], ["r", "Fiches pas remplies"]];
   /* LES FICHES PERDUES LE 4 DÉCEMBRE 2026, UNE LISTE FIXE (7 décembre 2026).
