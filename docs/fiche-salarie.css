@@ -132,6 +132,10 @@ fieldset.fn-verrou[disabled] button{opacity:.75;cursor:default}
 .fp-ok{margin:0 0 12px;padding:10px 12px;border-radius:var(--r1);background:var(--vert-clair);color:var(--vert);font:600 var(--t1)/1.45 system-ui}
 .fp-av{margin:0 0 12px;padding:10px 12px;border-radius:var(--r1);background:var(--ambre-clair);color:var(--texte);font:400 var(--t1)/1.45 system-ui}
 .fp-av p{margin:0 0 6px}.fp-av ul{margin:0 0 8px;padding-left:18px}
+.fp-qui{display:flex;flex-direction:column;gap:5px;margin:4px 0 10px}
+.fp-qui>span{font:600 12px/1.2 system-ui;color:var(--texte)}
+.fp-qui input{font-size:16px;min-height:46px;padding:9px 12px;border:1px solid #d6dce5;border-radius:var(--r1);background:#fff;color:var(--texte)}
+.fp-qui-dit{margin:-4px 0 10px;font:600 14px/1.35 system-ui;color:#b42318}
 .fp-valider{display:block;width:100%;min-height:46px;border:0;border-radius:var(--r1);background:var(--vert);color:#fff;
   font:700 var(--t2) system-ui;cursor:pointer;margin-top:6px}
 .fr-act{margin:10px 0 4px}

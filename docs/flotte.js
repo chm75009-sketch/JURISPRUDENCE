@@ -2433,7 +2433,14 @@
       }));
       h += L.length ? "<ul>" + L.join("") + "</ul>" : "<p>Rien n'a changé par rapport à la fiche précédente.</p>";
     }
-    return h + '<button type="button" class="fp-valider" data-valider="' + ech(s.id) + '">Valider la fiche</button></div>';
+    /* LE NOM DE CELUI QUI VALIDE (16 décembre 2026). Demande : « ajoute le nom
+       de la personne qui valide ». L'accès (T.E.C, le cabinet) ne dit pas qui.
+       Le nom se tape une fois ; l'appareil le garde (« valideur-nom », qui ne
+       voyage pas au partage) et le propose la fois suivante. */
+    var nomV = ""; try { nomV = window.localStorage.getItem("valideur-nom") || ""; } catch (e) {}
+    return h + '<label class="fp-qui"><span>Validée par (prénom et nom)</span><input type="text" data-valideur autocomplete="name" value="' + ech(nomV) + '"></label>' +
+      '<p class="fp-qui-dit" data-valideur-dit hidden>Écrivez votre prénom et votre nom avant de valider.</p>' +
+      '<button type="button" class="fp-valider" data-valider="' + ech(s.id) + '">Valider la fiche</button></div>';
   }
   var CONDUIT = /chauffeur|conducteur|livreur|convoyeur|routier/i;
 
@@ -2940,7 +2947,15 @@
     var bv = cadre.querySelector("[data-valider]");
     if (bv) bv.addEventListener("click", function () {
       var fv = fiche(s.id); if (!fv.recue) return;
-      fv.validee = { id: fv.recue.id, le: iso(new Date()), par: quiControle() };
+      var champ = cadre.querySelector("[data-valideur]"), nom = champ ? net(champ.value) : "";
+      if (!nom) {
+        var dit = cadre.querySelector("[data-valideur-dit]"); if (dit) dit.hidden = false;
+        if (champ) champ.focus();
+        return;
+      }
+      try { window.localStorage.setItem("valideur-nom", nom); } catch (e) {}
+      var acces = quiControle();
+      fv.validee = { id: fv.recue.id, le: iso(new Date()), par: nom + (acces ? " (" + acces + ")" : ""), nom: nom, acces: acces };
       delete fv.maj;
       garderFiche(s.id, fv); rendre();
     });

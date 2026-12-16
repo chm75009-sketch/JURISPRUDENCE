@@ -1064,7 +1064,7 @@
         Array.prototype.forEach.call(z.querySelectorAll("input, select, textarea, button"), function (e) {
           if (!e.hasAttribute("data-grand")) e.disabled = true;
         });
-        Array.prototype.forEach.call(z.querySelectorAll(".fp-gestes, .fp-verrou, .fp-valider, .actions"), function (e) { e.remove(); });
+        Array.prototype.forEach.call(z.querySelectorAll(".fp-gestes, .fp-verrou, .fp-valider, .fp-qui, .fp-qui-dit, .actions"), function (e) { e.remove(); });
         if (!z.querySelector(".arch")) z.insertAdjacentHTML("afterbegin", '<div class="arch"><b>Archivé : ' + ech(p.dit) + '.</b>Cette fiche se lit ; rien ne s\'y modifie.</div>');
       }
     }, DETAIL);
