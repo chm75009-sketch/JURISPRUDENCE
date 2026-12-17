@@ -54,6 +54,20 @@ async function empreinte(texte) {
   const h = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(texte)));
   return Array.from(new Uint8Array(h)).map(function (x) { return x.toString(16).padStart(2, "0"); }).join("");
 }
+/* LA PREUVE, REPASSÉE CÔTÉ SERVEUR (17 décembre 2026). Relecture
+   extérieure : si l'annuaire était volé, une empreinte rapide de la preuve
+   permettait d'essayer des mots de passe hors ligne. La preuve est donc
+   repassée dans PBKDF2 (100 000 tours, le maximum que Cloudflare permet),
+   avec le sel du compte et un secret propre au serveur, POIVRE, variable
+   secrète de Cloudflare qui ne s'écrit jamais dans ce dépôt. Sans POIVRE,
+   personne ne se connecte : on ne retombe jamais sur une protection faible. */
+async function preuveServeur(env, verifHex, selB64) {
+  if (!env.POIVRE || String(env.POIVRE).length < 32) throw new Error("POIVRE absent ou trop court");
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.POIVRE + "|" + verifHex), { name: "PBKDF2" }, false, ["deriveBits"]);
+  const sel = Uint8Array.from(atob(selB64), function (c) { return c.charCodeAt(0); });
+  const b = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: sel, iterations: 100000, hash: "SHA-256" }, k, 256);
+  return Array.from(new Uint8Array(b)).map(function (x) { return x.toString(16).padStart(2, "0"); }).join("");
+}
 function hex64(v) { return /^[0-9a-f]{64}$/.test(String(v || "")); }
 function b64ok(v, max) { return typeof v === "string" && v.length > 0 && v.length <= (max || 4096) && /^[A-Za-z0-9+/=]+$/.test(v); }
 function nomOk(v, max) { return typeof v === "string" && v.trim().length > 0 && v.length <= (max || 120); }
@@ -397,9 +411,7 @@ async function comptes(request, env, chemin, url) {
     const o = await corpsJSON(request);
     const email = emailNet(o && o.email);
     if (!o || !emailOk(email) || !hex64(o.verif)) return refus(400, "requete", "requête invalide");
-    /* Le serveur ne garde que l'empreinte de la preuve : lire l'annuaire ne
-       suffirait pas à se connecter. */
-    const r = await A.connexion(email, await empreinte("preuve|" + o.verif));
+    const r = await A.connexion(email, await preuveServeur(env, o.verif, await A.sel(email)));
     if (r.erreur === "trop") return refus(429, "trop", "trop d'essais : attendez un quart d'heure");
     if (r.erreur) return refus(403, "mot", "adresse ou mot de passe incorrect");
     return repondre(r);
@@ -412,7 +424,7 @@ async function comptes(request, env, chemin, url) {
   if (mi && m === "POST") {
     const o = await corpsJSON(request);
     if (!o || !hex64(o.verif) || !b64ok(o.sel, 64) || !b64ok(o.enveloppe)) return refus(400, "requete", "requête invalide");
-    const r = await A.accepter(mi[1], { sel: o.sel, enveloppe: o.enveloppe, verifH: await empreinte("preuve|" + o.verif) });
+    const r = await A.accepter(mi[1], { sel: o.sel, enveloppe: o.enveloppe, verifH: await preuveServeur(env, o.verif, o.sel) });
     if (r.erreur === "invitation") return refus(404, "invitation", "invitation inconnue ou expirée");
     if (r.erreur === "trop") return refus(429, "trop", "trop d'essais : attendez un quart d'heure");
     if (r.erreur) return refus(403, "mot", "mot de passe incorrect");
@@ -422,7 +434,7 @@ async function comptes(request, env, chemin, url) {
     const o = await corpsJSON(request);
     const email = emailNet(o && o.email);
     if (!o || !emailOk(email) || !hex64(o.ancien) || !hex64(o.verif) || !b64ok(o.sel, 64) || !Array.isArray(o.enveloppes)) return refus(400, "requete", "requête invalide");
-    const r = await A.changerMot(email, await empreinte("preuve|" + o.ancien), { sel: o.sel, enveloppes: o.enveloppes, verifH: await empreinte("preuve|" + o.verif) });
+    const r = await A.changerMot(email, await preuveServeur(env, o.ancien, await A.sel(email)), { sel: o.sel, enveloppes: o.enveloppes, verifH: await preuveServeur(env, o.verif, o.sel) });
     if (r.erreur === "trop") return refus(429, "trop", "trop d'essais : attendez un quart d'heure");
     if (r.erreur) return refus(403, "mot", "mot de passe actuel incorrect");
     return repondre(r);

@@ -7,7 +7,8 @@
 #   - répertoire racine : multi ;
 #   - commande de construction : python3 assembler.py ;
 #   - commande de déploiement : npx wrangler deploy.
-# Puis, dans Paramètres > Variables et secrets, la variable secrète ADMIN_CODE :
+# Puis, dans Paramètres > Variables et secrets, deux variables secrètes :
+# POIVRE (64 caractères au hasard, voir worker.js « la preuve, repassée ») et ADMIN_CODE :
 # le code qui permet de créer une entreprise cliente (admin.html). Il ne
 # s'écrit jamais dans ce dépôt.
 
