@@ -133,6 +133,18 @@ export class Espace extends DurableObject {
     if (!dejaH) this.ecrire(ch, avant, md, Date.now() + 2 * JOUR);
     return true;
   }
+  /* L'entreprise de ce coffre, notée à la première écriture, pour que le
+     nettoyage du lendemain sache quelle corbeille regarder. */
+  noterEnt(ent) {
+    this.sql.exec("CREATE TABLE IF NOT EXISTS reglage (k TEXT PRIMARY KEY, v TEXT)");
+    this.sql.exec("INSERT OR REPLACE INTO reglage (k, v) VALUES ('entreprise', ?)", ent);
+    return true;
+  }
+  reglageEnt() {
+    this.sql.exec("CREATE TABLE IF NOT EXISTS reglage (k TEXT PRIMARY KEY, v TEXT)");
+    const L = this.sql.exec("SELECT v FROM reglage WHERE k = 'entreprise'").toArray();
+    return L.length ? L[0].v : null;
+  }
   sante() {
     const n = this.sql.exec("SELECT count(*) AS n FROM fiche WHERE efface = 0").one();
     const t = this.sql.exec("SELECT coalesce(sum(length(b)), 0) AS t FROM morceau").one();
@@ -140,6 +152,19 @@ export class Espace extends DurableObject {
   }
   async alarm() {
     const t = Date.now();
+    /* La corbeille des documents, dans R2 : trente jours, puis effacée. */
+    try {
+      const ent = this.reglageEnt();
+      if (ent && this.env.DOCS) {
+        let curseur;
+        do {
+          const L = await this.env.DOCS.list({ prefix: "corbeille/" + ent + "/", cursor: curseur, include: ["customMetadata"] });
+          const vieux = L.objects.filter(function (o) { return o.uploaded && t - o.uploaded.getTime() > 30 * JOUR; }).map(function (o) { return o.key; });
+          if (vieux.length) await this.env.DOCS.delete(vieux);
+          curseur = L.truncated ? L.cursor : undefined;
+        } while (curseur);
+      }
+    } catch (e) { /* on réessaiera demain */ }
     this.ctx.storage.transactionSync(() => {
       this.sql.exec("DELETE FROM morceau WHERE cle IN (SELECT cle FROM fiche WHERE fin IS NOT NULL AND fin <= ?)", t);
       this.sql.exec("DELETE FROM fiche WHERE fin IS NOT NULL AND fin <= ?", t);
@@ -283,6 +308,57 @@ function zoneEU(ns) {
 function annuaire(env) { const ns = zoneEU(env.ANNUAIRE); return ns.get(ns.idFromName("annuaire")); }
 function espaceDe(env, entreprise) { const ns = zoneEU(env.ESPACE); return ns.get(ns.idFromName("ent:" + entreprise)); }
 
+/* LES DOCUMENTS ET LES PHOTOS, DANS R2 (16 décembre 2026). Demande : plus
+   de place, pour moins cher. Ce qui pèse (pièces de « Mes documents »,
+   fiches des salariés avec leurs photos) va dans le stockage R2 de
+   Cloudflare, en Europe, toujours chiffré par l'appareil. Le reste (l'état
+   de l'application, les sauvegardes) reste dans le coffre de l'entreprise.
+   Sans la liaison DOCS, tout reste dans le coffre : l'application marche
+   pareil, en plus cher. */
+function cleR2(ent, cle) { return "ent/" + ent + "/" + cle; }
+async function docLire(env, ent, cle) {
+  if (!env.DOCS) return espaceDe(env, ent).lire(cle);
+  const o = await env.DOCS.get(cleR2(ent, cle));
+  return o ? o.arrayBuffer() : null;
+}
+async function docEcrire(env, ent, cle, buf, md) {
+  if (!env.DOCS) return espaceDe(env, ent).ecrire(cle, buf, md);
+  const cm = {}; Object.keys(md || {}).forEach(function (k) { cm[k] = String(md[k]); });
+  await env.DOCS.put(cleR2(ent, cle), buf, { customMetadata: cm });
+  await espaceDe(env, ent).noterEnt(ent);
+  return true;
+}
+async function docCorbeille(env, ent, cle, vers) {
+  if (!env.DOCS) return espaceDe(env, ent).aLaCorbeille(cle, vers);
+  const o = await env.DOCS.get(cleR2(ent, cle));
+  if (o) {
+    await env.DOCS.put("corbeille/" + ent + "/" + vers, await o.arrayBuffer(),
+      { customMetadata: { taille: String(o.size), retire: new Date().toISOString() } });
+    await env.DOCS.delete(cleR2(ent, cle));
+  }
+  return true;
+}
+async function docCorbeilleLire(env, ent, vers) {
+  if (!env.DOCS) return espaceDe(env, ent).lire(vers);
+  const o = await env.DOCS.get("corbeille/" + ent + "/" + vers);
+  return o ? o.arrayBuffer() : null;
+}
+async function docLister(env, ent, prefixe, corbeille) {
+  if (!env.DOCS) return espaceDe(env, ent).lister(prefixe);
+  const base = (corbeille ? "corbeille/" : "ent/") + ent + "/";
+  const out = []; let curseur;
+  do {
+    const L = await env.DOCS.list({ prefix: base + prefixe, cursor: curseur, include: ["customMetadata"] });
+    L.objects.forEach(function (o) {
+      const md = Object.assign({}, o.customMetadata || {});
+      if (md.taille) md.taille = Number(md.taille);
+      out.push({ name: o.key.slice(base.length), metadata: md });
+    });
+    curseur = L.truncated ? L.cursor : undefined;
+  } while (curseur);
+  return out;
+}
+
 async function corpsJSON(request, max) {
   const t = await request.text();
   if (t.length > (max || 65536)) return null;
@@ -410,12 +486,12 @@ async function synchro(request, env, chemin) {
   const E = espaceDe(env, q.entreprise), prefixe = parc ? "synchro:parc:" : "synchro:";
   const m = request.method;
   if (chemin === "sauvegardes" && m === "GET") {
-    const S = await E.lister(prefixe + "sauvegarde:"), C = await E.lister(prefixe + "corbeille:");
+    const S = await E.lister(prefixe + "sauvegarde:"), C = await docLister(env, q.entreprise, prefixe + "corbeille:", true);
     return repondre(S.concat(C).map(function (k) { return { nom: k.name.slice(prefixe.length), info: k.metadata || {} }; }));
   }
   const ms = /^(sauvegarde:etat:[0-9T:-]+|corbeille:doc:[0-9a-f]{32})$/.exec(chemin);
   if (ms && m === "GET") {
-    const v = await E.lire(prefixe + ms[1]);
+    const v = ms[1].indexOf("corbeille:") === 0 ? await docCorbeilleLire(env, q.entreprise, prefixe + ms[1]) : await E.lire(prefixe + ms[1]);
     return v ? new Response(v, { headers: BINH }) : new Response(null, { status: 404, headers: { "cache-control": "no-store" } });
   }
   let cle;
@@ -425,19 +501,21 @@ async function synchro(request, env, chemin) {
     if (!md) return refus(404, "chemin", "adresse inconnue");
     cle = prefixe + "doc:" + md[1];
   }
+  const estEtat = /etat$/.test(cle);
   if (m === "GET") {
-    const v = await E.lire(cle);
+    const v = estEtat ? await E.lire(cle) : await docLire(env, q.entreprise, cle);
     return v ? new Response(v, { headers: BINH }) : new Response(null, { status: 404, headers: { "cache-control": "no-store" } });
   }
   if (m === "PUT") {
     const corps = await request.arrayBuffer();
     if (corps.byteLength > 25 * 1024 * 1024) return refus(413, "plein", "fichier trop lourd pour l'espace de partage (25 Mo au plus)");
-    if (/etat$/.test(cle)) await E.sauverEtat(prefixe, cle, heureParis(new Date()));
-    await E.ecrire(cle, corps, { taille: corps.byteLength, quand: new Date().toISOString() });
+    const md = { taille: corps.byteLength, quand: new Date().toISOString() };
+    if (estEtat) { await E.sauverEtat(prefixe, cle, heureParis(new Date())); await E.ecrire(cle, corps, md); }
+    else await docEcrire(env, q.entreprise, cle, corps, md);
     return new Response(null, { status: 204 });
   }
-  if (m === "DELETE" && !/etat$/.test(cle)) {
-    await E.aLaCorbeille(cle, prefixe + "corbeille:" + cle.slice(prefixe.length));
+  if (m === "DELETE" && !estEtat) {
+    await docCorbeille(env, q.entreprise, cle, prefixe + "corbeille:" + cle.slice(prefixe.length));
     return new Response(null, { status: 204 });
   }
   return refus(405, "methode", "méthode refusée");
@@ -452,7 +530,14 @@ async function fiches(request, env, chemin, url) {
   const mr = /^resigne\/([0-9a-f]{24})$/.exec(chemin);
   const publique = (chemin === "cle" && m === "GET") || (chemin === "depot" && m === "POST") || (mr && m === "GET");
   let entreprise = null;
-  if (publique) {
+  /* Une adresse publique appelée depuis l'application, sans « ?e= » : le
+     jeton dit l'entreprise (la page des fiches reçues relit la clé ainsi). */
+  if (publique && !url.searchParams.get("e")) {
+    const q = await quiEstCe(request, env);
+    if (q && q.espace === "commun") entreprise = q.entreprise;
+  }
+  if (entreprise) { /* reconnue au jeton */ }
+  else if (publique) {
     entreprise = String(url.searchParams.get("e") || "");
     if (!/^[0-9a-f-]{36}$/.test(entreprise)) return refus(400, "entreprise", "lien incomplet : l'entreprise manque");
   } else {
@@ -475,7 +560,7 @@ async function fiches(request, env, chemin, url) {
     const id = Date.now().toString(36) + "-" + Array.from(crypto.getRandomValues(new Uint8Array(6))).map(function (x) { return x.toString(16).padStart(2, "0"); }).join("");
     let resume = request.headers.get("x-fiche-resume") || "";
     if (resume.length > 900 || !/^[A-Za-z0-9+/=]*$/.test(resume)) resume = "";
-    await E.ecrire("fiches:depot:" + id, corps, { quand: new Date().toISOString(), taille: corps.byteLength, resume: resume });
+    await docEcrire(env, entreprise, "fiches:depot:" + id, corps, { quand: new Date().toISOString(), taille: corps.byteLength, resume: resume });
     return repondre({ ok: true });
   }
   if (mr && m === "GET") {
@@ -497,25 +582,25 @@ async function fiches(request, env, chemin, url) {
     return new Response(null, { status: 204 });
   }
   if (chemin === "liste" && m === "GET") {
-    const L = await E.lister("fiches:depot:");
+    const L = await docLister(env, entreprise, "fiches:depot:");
     return repondre(L.map(function (k) { const md = k.metadata || {}; return { id: k.name.slice(13), quand: md.quand || "", taille: md.taille || 0, resume: md.resume || "" }; }));
   }
   if (chemin === "corbeille" && m === "GET") {
-    const L = await E.lister("fiches:corbeille:");
+    const L = await docLister(env, entreprise, "fiches:corbeille:", true);
     return repondre(L.map(function (k) { return { id: k.name.slice(17), info: k.metadata || {} }; }));
   }
   const mc = /^corbeille\/([0-9a-z]+-[0-9a-f]{12})$/.exec(chemin);
   if (mc && m === "GET") {
-    const v = await E.lire("fiches:corbeille:" + mc[1]);
+    const v = await docCorbeilleLire(env, entreprise, "fiches:corbeille:" + mc[1]);
     return v ? new Response(v, { headers: BINH }) : new Response(null, { status: 404, headers: { "cache-control": "no-store" } });
   }
   const md = /^depot\/([0-9a-z]+-[0-9a-f]{12})$/.exec(chemin);
   if (md && m === "GET") {
-    const v = await E.lire("fiches:depot:" + md[1]);
+    const v = await docLire(env, entreprise, "fiches:depot:" + md[1]);
     return v ? new Response(v, { headers: BINH }) : new Response(null, { status: 404, headers: { "cache-control": "no-store" } });
   }
   if (md && m === "DELETE") {
-    await E.aLaCorbeille("fiches:depot:" + md[1], "fiches:corbeille:" + md[1]);
+    await docCorbeille(env, entreprise, "fiches:depot:" + md[1], "fiches:corbeille:" + md[1]);
     return new Response(null, { status: 204 });
   }
   return refus(404, "chemin", "adresse inconnue");
